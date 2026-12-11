@@ -18,6 +18,18 @@ RSpec.describe Orbita::OfficeCli do
     expect(AiRequest.last).to have_attributes(client: "office", task_type: "summarize")
   end
 
+  it "lê entrada UTF-8 mesmo quando o terminal declara outra codificação (achado no teste ponta a ponta)" do
+    code, out, = run_cli(described_class, [ "resumir" ], token:, stdin: email.dup.force_encoding(Encoding::US_ASCII))
+    expect(code).to eq(0)
+    expect(out).to include("até sexta")
+  end
+
+  it "recusa entrada que não é UTF-8" do
+    code, _out, err = run_cli(described_class, [ "resumir" ], token:, stdin: "caf\xE9 com a\xE7\xFAcar".b)
+    expect(code).to eq(1)
+    expect(err).to include("UTF-8")
+  end
+
   it "resume de um arquivo" do
     Tempfile.create([ "email", ".txt" ]) do |f|
       f.write(email); f.flush

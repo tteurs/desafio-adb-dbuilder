@@ -38,8 +38,11 @@ module Orbita
         @stdin.read
       else
         raise InputError, "arquivo não encontrado: #{path}" unless File.file?(path)
-        File.read(path)
+        File.binread(path)
       end
+      # Lê como UTF-8 independente do LANG do terminal (achado no teste ponta a ponta).
+      text = text.to_s.dup.force_encoding(Encoding::UTF_8)
+      raise InputError, "a entrada precisa estar em UTF-8" unless text.valid_encoding?
       raise InputError, "entrada vazia" if text.to_s.strip.empty?
       text
     end
