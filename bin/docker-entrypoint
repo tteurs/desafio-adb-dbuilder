@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Prepara o ambiente antes do comando do container (servidor, testes, console...).
+set -e
+rm -f tmp/pids/server.pid                     # PID antigo impede o servidor de subir
+bundle check >/dev/null || bundle install     # Gemfile mudou desde o build: instala no volume
+if [ "$1" = "bin/rails" ] && [ "$2" = "server" ]; then
+  bin/rails db:prepare                         # cria, migra e (na 1ª vez) roda o seed
+fi
+exec "$@"

@@ -1,0 +1,8 @@
+.git
+.claude
+log/*
+tmp/*
+coverage
+.env
+config/master.key
+PREP-ENTREVISTA.md
