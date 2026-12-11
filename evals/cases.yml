@@ -76,6 +76,26 @@ cases:
       expected_model: orbita-pro
       format: sections
 
+  - name: office-resumo-com-palavra-de-analise-continua-barato
+    client: office
+    task_type: summarize
+    prompt: |
+      Resuma o e-mail abaixo.
+      Bom dia a todos. Segue a atualização semanal do time de compras.
+      O contrato do fornecedor de limpeza segue em análise pelo jurídico, que pediu ajustes nas cláusulas de multa e de reajuste anual.
+      A estratégia de renovação dos contratos de facilities será definida na próxima semana, depois da reunião com o financeiro.
+      O fornecedor de café entregou com atraso duas vezes no mês e abrimos uma ocorrência formal.
+      A cotação de cadeiras novas para o terceiro andar chegou com três propostas, todas dentro do orçamento aprovado.
+      O inventário de notebooks foi concluído e 14 equipamentos estão fora da garantia.
+      A empresa de manutenção do ar-condicionado mandou o relatório trimestral, sem pendências críticas.
+      O contrato de estacionamento vence em fevereiro e o fornecedor já sinalizou reajuste de 6 por cento.
+      Precisamos confirmar a reunião com o jurídico até terça.
+      Obrigado e boa semana.
+    expect:
+      expected_model: orbita-lite
+      must_include: [ "terça" ]
+      max_cost_usd: 0.001
+
   # ---------- Dev: revisar diff ----------
   - name: dev-revisao-diff-com-problemas
     client: dev

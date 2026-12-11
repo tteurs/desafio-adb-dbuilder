@@ -22,6 +22,28 @@ RSpec.describe Router do
     expect(d.model).to eq("orbita-pro")
   end
 
+  it "pergunta que pede comparação/raciocínio vai para o modelo caro (achado dos evals)" do
+    d = route("Compare as duas propostas e explique por que uma é melhor.", task_type: "qa")
+    expect(d.model).to eq("orbita-pro")
+  end
+
+  it "palavra de raciocínio DENTRO do texto a resumir não encarece o resumo" do
+    d = route("Resuma. O contrato segue em análise pelo jurídico e a estratégia será definida depois.", task_type: "summarize")
+    expect(d.model).to eq("orbita-lite")
+  end
+
+  it "casa palavra inteira: 'por questões' não é 'por que', 'comparecer' não é 'comparar'" do
+    # be_within: o tamanho do texto também pesa um pouco na nota; o que importa é não somar o peso de raciocínio (0,40).
+    expect(Router.complexity("cancelou por questões de preço", "qa")).to be_within(0.01).of(Router.complexity("cancelou de preço", "qa"))
+    expect(Router.complexity("vou comparecer", "qa")).to be_within(0.01).of(Router.complexity("vou lá", "qa"))
+    expect(Router.complexity("por que caiu?", "qa")).to be > Router.complexity("quando caiu?", "qa")
+    expect(Router.complexity("vamos comparar", "qa")).to be > Router.complexity("vamos ver", "qa")
+  end
+
+  it "pergunta simples continua no modelo barato" do
+    expect(route("Qual o horário do RH?", task_type: "qa").model).to eq("orbita-lite")
+  end
+
   it "reconhece palavra de raciocínio com ou sem acento" do
     expect(Router.complexity("faça uma análise", "general")).to eq(Router.complexity("faça uma analise", "general"))
   end

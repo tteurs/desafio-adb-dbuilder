@@ -7,7 +7,15 @@ class Router
   TASK_WEIGHTS = {
     "code_review" => 0.40, "code_explain" => 0.20, "qa" => 0.10, "summarize" => 0.05, "general" => 0.10
   }.freeze
+  # Peso das palavras de raciocínio depende de QUEM escreveu o texto: em pergunta (qa/general) elas são
+  # o próprio pedido do usuário; em resumo/revisão/explicação fazem parte do conteúdo de outra pessoa
+  # ("o relatório está em análise") e não indicam que a tarefa é difícil.
+  REASONING_WEIGHT_ASK = 0.40
+  REASONING_WEIGHT_CONTENT = 0.15
+  ASK_TASKS = %w[qa general].freeze
   REASONING_WORDS = [ "analise", "compare", "arquitetura", "por que", "trade-off", "refatore", "estrategia" ].freeze
+  # Palavra inteira (com variações comuns): "por que" NÃO pode casar com "por questões" (achado dos evals).
+  REASONING_PATTERN = /\b(?:analis(?:e|es|ar)|compar(?:e|ar|acao|acoes)|arquitetura|por que|trade-offs?|refator(?:e|ar)|estrategias?)\b/
   CODE_PATTERN = /```|^diff --git|^@@ |^[+-]{3} /
 
   def self.call(...) = new.call(...)
@@ -17,7 +25,8 @@ class Router
     task = TASK_WEIGHTS.fetch(task_type, TASK_WEIGHTS["general"])
     code = prompt.match?(CODE_PATTERN) ? 0.15 : 0.0
     plain = prompt.downcase.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "")
-    reasoning = REASONING_WORDS.any? { |w| plain.include?(w) } ? 0.15 : 0.0
+    weight = ASK_TASKS.include?(task_type) ? REASONING_WEIGHT_ASK : REASONING_WEIGHT_CONTENT
+    reasoning = plain.match?(REASONING_PATTERN) ? weight : 0.0
     (size + task + code + reasoning).round(3)
   end
 
