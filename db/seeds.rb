@@ -5,7 +5,7 @@ DEMO = [
     { name: "Plataforma", budget: "50.00", users: [ [ "carla", "member" ] ] }
   ] },
   { tenant: [ "Acme", "acme" ], teams: [
-    { name: "Financeiro", budget: "0.05", users: [ [ "diego", "admin" ] ] }
+    { name: "Financeiro", budget: "0.02", users: [ [ "diego", "admin" ] ] }
   ] }
 ].freeze
 
