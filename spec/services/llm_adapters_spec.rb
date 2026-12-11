@@ -15,6 +15,17 @@ RSpec.describe LlmAdapters do
     expect(a).to eq(b)
   end
 
+  it "o lite também lista ações e prazos no resumo (achado dos evals)" do
+    prompt = "Resuma. O escopo foi aprovado. Precisamos enviar o cronograma até sexta."
+    text = described_class.fetch("orbita-lite").complete(prompt:, task_type: "summarize").text
+    expect(text).to include("- [ ] Precisamos enviar o cronograma até sexta.")
+  end
+
+  it "o lite não inventa lista de ações quando não há ação" do
+    text = described_class.fetch("orbita-lite").complete(prompt: "Resuma. O dia foi tranquilo.", task_type: "summarize").text
+    expect(text).not_to include("Ações")
+  end
+
   it "o pro aponta problemas conhecidos num diff" do
     diff = "diff --git a/x b/x\n+ puts user\n+ password = \"123\"\n"
     text = described_class.fetch("orbita-pro").complete(prompt: diff, task_type: "code_review").text

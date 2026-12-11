@@ -13,7 +13,9 @@ module LlmAdapters
     def render(prompt, task_type)
       case task_type
       when "summarize"
-        "Resumo: " + (content_sentences(prompt).first(2).join(" ").presence || "texto sem conteúdo para resumir.")
+        summary = "Resumo: " + (content_sentences(prompt).first(2).join(" ").presence || "texto sem conteúdo para resumir.")
+        acts = actions(prompt)
+        acts.any? ? "#{summary}\n\nAções:\n" + acts.map { |a| "- [ ] #{a}" }.join("\n") : summary
       when "code_review"
         found = findings(prompt)
         "Revisão rápida: " + (found.first || "nenhum problema óbvio encontrado.")
