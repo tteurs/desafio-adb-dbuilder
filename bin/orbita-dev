@@ -1,0 +1,3 @@
+#!/usr/bin/env ruby
+require_relative "../clients/orbita/dev_cli"
+exit Orbita::DevCli.new(ARGV).run
