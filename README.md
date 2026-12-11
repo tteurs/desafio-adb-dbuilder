@@ -1,5 +1,7 @@
 # Órbita: Gateway, Office e Dev
 
+**Versão 1.0** (tag `v1.0`) · Rails 8.1 API-only · Ruby 4.0.10 · PostgreSQL 16 · 99 specs · e2e com 17 checagens · evals 14/14 = 100%
+
 Desafio técnico de Tech Lead (ADB Builder). Uma fatia funcional do **Órbita Gateway**, a camada única de acesso a modelos de IA com governança, e dois protótipos sobre ela: **Office** (resumir com ações e prazos) e **Dev** (revisar o diff antes do PR).
 
 O Gateway:
@@ -8,6 +10,21 @@ O Gateway:
 - aplica **orçamento mensal por equipe** com **aviso e bloqueio**;
 - grava **trilha de auditoria** (quem, quando, modelo, custo), sem conteúdo;
 - **mascara CPF e e-mail** antes de o texto chegar ao modelo ou ao banco.
+
+## Sumário
+
+- [Documentos](#documentos)
+- [Início rápido com Docker + Makefile](#jeito-mais-rápido-docker--makefile)
+- [Sem Docker](#sem-docker)
+- [Testes e evals](#testes-e-evals)
+- [Rodar o Gateway e as CLIs](#rodar-o-gateway-e-as-clis)
+- [API](#api)
+- [Como o Gateway decide](#como-o-gateway-decide)
+- [Configuração](#configuração)
+- [Estrutura](#estrutura)
+- [Solução de problemas](#solução-de-problemas)
+- [O que ficou de fora](#o-que-ficou-de-fora-e-por-quê)
+- [Melhorias futuras](#melhorias-futuras)
 
 ## Documentos
 
@@ -133,19 +150,77 @@ curl -s -X POST http://localhost:3100/v1/requests \
 curl -s "http://localhost:3100/v1/audit_logs?per_page=5" -H "Authorization: Bearer vertice-ana-token"
 ```
 
+## Como o Gateway decide
+
+Cada `POST /v1/requests` passa, nesta ordem, por:
+
+1. **Autenticação:** o token Bearer vira `Current.user` e `Current.tenant`. No banco fica só o SHA-256 do token.
+2. **Máscara de PII:** CPF (só se os dígitos verificadores forem válidos) e e-mail são trocados por marcadores numerados (`[CPF_1]`, `[EMAIL_1]`; o mesmo valor recebe sempre o mesmo marcador) antes de ir ao modelo ou ao banco.
+3. **Roteamento:** a nota de complexidade vai de 0 a 1 e soma:
+   - tamanho do texto (até 0,40);
+   - tipo de tarefa: `code_review` 0,40; `code_explain` 0,20; `qa` e `general` 0,10; `summarize` 0,05;
+   - presença de código (0,15);
+   - palavras de raciocínio, como "compare" e "por que", casadas por palavra inteira: 0,40 em pergunta e 0,15 no resto.
+
+   Com nota **< 0,50**, o pedido vai para o `orbita-lite`; com nota ≥ 0,50, para o `orbita-pro`. Quando a equipe já está em aviso, só pedidos com nota ≥ 0,75 continuam no `orbita-pro`.
+4. **Orçamento da equipe:** o mês vai do 1º dia ao fim do mês, em UTC. Antes de chamar o modelo, o Gateway estima o pior caso do pedido (500 tokens de saída) e faz duas checagens:
+   - se esse pior caso passar do limite, o pedido é **bloqueado** com `402`, uma mensagem explicativa e um registro na auditoria;
+   - se o gasto chegar a **80%** (`warn_threshold_pct`) ou o saldo não cobrir outro pedido igual, a resposta sai com **aviso**.
+
+   A checagem trava a linha da equipe, então pedidos simultâneos não estouram o limite.
+5. **Auditoria:** grava quem, quando, tenant, equipe, modelo, tokens, custo e motivo do roteamento, **sem o conteúdo** do pedido. Os registros não podem ser alterados nem apagados.
+
+Modelos simulados (determinísticos, preço por 1 mil tokens):
+
+| Modelo | Entrada | Saída | Uso |
+|---|---|---|---|
+| `orbita-lite` | US$ 0,0005 | US$ 0,0015 | Resumos, perguntas simples |
+| `orbita-pro` | US$ 0,0100 | US$ 0,0300 | Revisão de código, raciocínio |
+
+## Configuração
+
+| Variável | Onde | Padrão | Para quê |
+|---|---|---|---|
+| `ORBITA_TOKEN` | CLIs | (obrigatório) | Token do usuário |
+| `ORBITA_URL` | CLIs, `script/demo.sh`, `script/e2e.sh` | `http://localhost:3000` nas CLIs e `http://localhost:3100` nos scripts | Endereço do Gateway |
+| `PORT` | Makefile | `3100` | Porta exposta no host (`make start PORT=3200`) |
+| `DEMO_FAST` | `make demo` | vazio | `1` roda a demo sem pausas |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` | `config/database.yml` | socket local, 5432 | Banco fora do padrão (o Docker usa `db`/`orbita`) |
+| `DATABASE_URL` | Rails | — | Alternativa às variáveis acima |
+| `EVALS_FILE` | `evals:run` | `evals/cases.yml` | Outro conjunto de casos |
+
+Nenhum segredo real é necessário para rodar localmente. O `config/master.key` não está no repositório e não faz falta no ambiente de desenvolvimento.
+
 ## Estrutura
 
 ```
 app/models/        Tenant, Team, User, AiRequest, AuditLog (append-only), Current
 app/services/      PiiMasker, Router, BudgetStatus, ProcessAiRequest, LlmAdapters (modelos simulados)
 app/controllers/v1 requests, budget, audit_logs
+app/services/llm_adapters/ orbita_lite, orbita_pro (preço e resposta simulada)
 lib/evals/         runner, verificações e relatório dos evals
 evals/cases.yml    casos de eval
 clients/orbita/    cliente HTTP e CLIs (só stdlib, sem Rails)
 bin/orbita-*       executáveis das CLIs
 exemplos/          e-mail e diff usados na demo
-spec/              testes (RSpec)
+spec/              testes (RSpec): models, services, requests, evals, clients, fluxo
+script/demo.sh     demo da apresentação (6 passos)
+script/e2e.sh      e2e contra o servidor rodando
+docs/              SDD, arquitetura, protótipos, roadmap, uso de IA, roteiro da apresentação
+Dockerfile, docker-compose.yml, Makefile   ambiente de desenvolvimento
 ```
+
+## Solução de problemas
+
+| Sintoma | Causa provável e solução |
+|---|---|
+| Comandos `docker` travam sem erro | O daemon do Docker (Docker Desktop/OrbStack) está fechado ou ainda subindo. Abra o app e aguarde até `docker version` mostrar a linha `Server`. |
+| `port is already allocated` no `make start` | A porta 3100 está em uso. Use `make start PORT=3200`. |
+| CLI responde `bloqueado` na equipe Acme | É esperado: o limite é US$ 0,02. Use `make seed` (ou `bin/rails db:seed:replant`) para zerar. |
+| CLI no host não conecta | Confira `ORBITA_URL=http://localhost:3100` e se `curl localhost:3100/up` responde 200. |
+| Caracteres estranhos na saída da CLI | Terminal sem UTF-8: `export LANG=en_US.UTF-8`. |
+| Versão errada do Ruby fora do Docker | Use `mise install` (lê o `mise.toml`) e rode os comandos com `mise exec --`. |
+| Estado estranho no ambiente | `make recreate` apaga tudo e sobe do zero. |
 
 ## O que ficou de fora (e por quê)
 
@@ -155,3 +230,11 @@ Entrega parcial aceita pelo enunciado; tudo abaixo é escolha de escopo, registr
 - **SSO, painel admin, faturamento, API de gestão de tenants:** fora do núcleo pedido; estão no roadmap (Fase 1 e 3).
 - **Row-Level Security, trigger de imutabilidade da auditoria, reserva de custo:** reforços do plano 1→20 clientes (ARQUITETURA §6).
 - **Interface gráfica:** os protótipos são CLIs, como o enunciado permite; o fluxo está nos diagramas.
+
+## Melhorias futuras
+
+> Seção em aberto: os itens entram aqui à medida que forem discutidos e decididos.
+
+| Melhoria | Motivo | Prioridade | Status |
+|---|---|---|---|
+| _(a definir)_ | | | |
