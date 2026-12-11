@@ -17,6 +17,11 @@ RSpec.describe Router do
     expect(d.model).to eq("orbita-pro")
   end
 
+  it "manda até diff curto e sem palavras de raciocínio para o modelo caro (achado dos evals)" do
+    d = route("Revise este diff.\n```\ndiff --git a/x b/x\n+ x = 1\n```", task_type: "code_review")
+    expect(d.model).to eq("orbita-pro")
+  end
+
   it "reconhece palavra de raciocínio com ou sem acento" do
     expect(Router.complexity("faça uma análise", "general")).to eq(Router.complexity("faça uma analise", "general"))
   end

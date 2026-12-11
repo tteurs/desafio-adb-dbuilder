@@ -5,7 +5,7 @@ class Router
   THRESHOLD = 0.50
   KEEP_PRO_ON_WARNING = 0.75
   TASK_WEIGHTS = {
-    "code_review" => 0.30, "code_explain" => 0.20, "qa" => 0.10, "summarize" => 0.05, "general" => 0.10
+    "code_review" => 0.40, "code_explain" => 0.20, "qa" => 0.10, "summarize" => 0.05, "general" => 0.10
   }.freeze
   REASONING_WORDS = [ "analise", "compare", "arquitetura", "por que", "trade-off", "refatore", "estrategia" ].freeze
   CODE_PATTERN = /```|^diff --git|^@@ |^[+-]{3} /
