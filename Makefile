@@ -7,10 +7,10 @@ PORT    ?= 3100
 URL     := http://localhost:$(PORT)
 
 .DEFAULT_GOAL := help
-.PHONY: help start stop restart recreate status logs build shell console seed test evals lint demo cli-office cli-dev
+.PHONY: help start stop restart recreate status logs build shell console seed test e2e test-all evals lint demo cli-office cli-dev
 
 help: ## Lista os alvos
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36mmake %-11s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36mmake %-11s\033[0m %s\n", $$1, $$2}'
 
 start: ## Sobe Postgres + Gateway (build se preciso) e espera ficar saudável
 	ORBITA_PORT=$(PORT) $(COMPOSE) up -d --build --wait
@@ -45,8 +45,15 @@ console: ## Console Rails
 seed: ## Volta os dados de demonstração ao estado inicial
 	$(APP) bin/rails db:seed:replant
 
-test: ## Roda a suíte RSpec (inclui o gate de evals) no banco de teste
+test: ## Suíte RSpec completa: unitários, regras de negócio, fluxo e gate de evals (banco de teste)
 	$(COMPOSE) exec -e RAILS_ENV=test app bash -c "bin/rails db:prepare >/dev/null && bundle exec rspec"
+
+e2e: ## End-to-end: fluxo do desafio (spec/fluxo) + CLIs e API contra o servidor rodando (refaz o seed)
+	$(COMPOSE) exec -e RAILS_ENV=test app bash -c "bin/rails db:prepare >/dev/null && bundle exec rspec spec/fluxo"
+	$(COMPOSE) exec app script/e2e.sh
+
+test-all: test e2e evals lint ## Tudo: suíte completa + e2e + nota dos evals + rubocop/brakeman
+	@echo "test-all: tudo verde"
 
 evals: ## Roda os evals e mostra a nota (mínimo 100%)
 	$(APP) bin/rails evals:run
