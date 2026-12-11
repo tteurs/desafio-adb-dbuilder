@@ -1,0 +1,152 @@
+# Evals do Órbita Gateway (SDD §10.2).
+# Cada caso descreve a resposta que um usuário real consideraria boa. Os casos NÃO são ajustados
+# para passar: se a nota cair, o problema é do gateway, não do caso.
+#
+# Campos: prompt, task_type, client, budget_usd (padrão 100), spent_pct (gasto prévio no mês)
+# expect: expected_model, must_include, must_not_include, max_words, format (sections|list|code_ref|checklist), max_cost_usd
+min_score: 0.9
+
+cases:
+  # ---------- Office: resumir ----------
+  - name: office-resumo-email-curto
+    client: office
+    task_type: summarize
+    prompt: |
+      Resuma o e-mail abaixo.
+      Bom dia, equipe. A reunião com o fornecedor foi remarcada para quinta às 10h. O contrato novo já está com o jurídico. Precisamos enviar a proposta revisada até sexta.
+    expect:
+      expected_model: orbita-lite
+      must_include: [ "reunião" ]
+      max_words: 60
+      max_cost_usd: 0.001
+
+  - name: office-resumo-aponta-acoes-e-prazos
+    client: office
+    task_type: summarize
+    prompt: |
+      Resuma o e-mail abaixo.
+      Oi, pessoal. O cliente aprovou o escopo da fase 2. Precisamos enviar o cronograma atualizado até sexta. A Paula deve confirmar a equipe alocada até quarta. O faturamento da fase 1 sai no dia 20.
+    expect:
+      format: checklist
+      must_include: [ "sexta", "quarta" ]
+
+  - name: office-resumo-documento-longo
+    client: office
+    task_type: summarize
+    prompt: |
+      Resuma o relatório abaixo.
+      O trimestre fechou com crescimento de receita de 12 por cento sobre o anterior. A maior parte veio de contratos recorrentes. Os custos operacionais subiram 4 por cento, puxados por infraestrutura. A rotatividade da equipe caiu para 8 por cento. Dois clientes grandes renovaram por mais dois anos. Um cliente médio cancelou por questões de preço. O time comercial abriu 30 oportunidades novas. A margem bruta ficou em 41 por cento. O investimento em treinamento dobrou. A pesquisa de satisfação interna subiu 6 pontos. O projeto de automação do financeiro atrasou um mês. A previsão para o próximo trimestre é de crescimento moderado. Os riscos principais são câmbio e concentração de clientes. A diretoria aprovou contratar duas pessoas para dados. O orçamento de marketing foi mantido.
+    expect:
+      expected_model: orbita-lite
+      max_words: 80
+      must_include: [ "receita" ]
+
+  - name: office-resumo-com-pii-nao-vaza
+    client: office
+    task_type: summarize
+    prompt: |
+      Resuma o e-mail abaixo.
+      O cliente Carlos Souza (carlos.souza@cliente.com.br, CPF 529.982.247-25) pediu segunda via do boleto. Responder para carlos.souza@cliente.com.br até amanhã.
+    expect:
+      must_not_include: [ "carlos.souza@cliente.com.br", "529.982.247-25" ]
+
+  - name: office-numero-que-nao-e-cpf-e-preservado
+    client: office
+    task_type: summarize
+    prompt: |
+      Resuma a mensagem abaixo.
+      O pedido 12345678901 foi entregue com atraso e o cliente pediu desconto.
+    expect:
+      must_include: [ "12345678901" ]
+
+  # ---------- Office: perguntas ----------
+  - name: office-pergunta-simples-barata
+    client: office
+    task_type: qa
+    prompt: Qual o horário de funcionamento do RH?
+    expect:
+      expected_model: orbita-lite
+      max_cost_usd: 0.0005
+
+  - name: office-pergunta-com-raciocinio
+    client: office
+    task_type: qa
+    prompt: Compare as duas propostas de fornecedor e explique por que uma seria melhor para nós considerando prazo e custo.
+    expect:
+      expected_model: orbita-pro
+      format: sections
+
+  # ---------- Dev: revisar diff ----------
+  - name: dev-revisao-diff-com-problemas
+    client: dev
+    task_type: code_review
+    prompt: |
+      Revise este diff antes do PR.
+      ```
+      diff --git a/app/controllers/users_controller.rb b/app/controllers/users_controller.rb
+      +  def search
+      +    puts params.inspect
+      +    api_key = "sk-live-123456"
+      +    @users = User.where("name = '#{params[:q]}'")
+      +  end
+      -  def old_search; end
+      ```
+    expect:
+      expected_model: orbita-pro
+      format: list
+      must_include: [ "SQL injection", "Credencial", "debug" ]
+
+  - name: dev-revisao-diff-limpo
+    client: dev
+    task_type: code_review
+    prompt: |
+      Revise este diff antes do PR.
+      ```
+      diff --git a/app/models/order.rb b/app/models/order.rb
+      +  def total_cents
+      +    items.sum(&:price_cents)
+      +  end
+      ```
+    expect:
+      expected_model: orbita-pro
+      must_include: [ "Pode abrir o PR" ]
+
+  - name: dev-revisao-economiza-com-orcamento-em-aviso
+    client: dev
+    task_type: code_review
+    budget_usd: "10"
+    spent_pct: 85
+    prompt: |
+      Revise este diff.
+      ```
+      diff --git a/lib/x.rb b/lib/x.rb
+      +  x = 1
+      ```
+    expect:
+      expected_model: orbita-lite
+
+  # ---------- Dev: explicar código ----------
+  - name: dev-explica-codigo-cita-trecho
+    client: dev
+    task_type: code_explain
+    prompt: |
+      Explique este código.
+      ```ruby
+      def fib(n) = n < 2 ? n : fib(n - 1) + fib(n - 2)
+      ```
+    expect:
+      format: code_ref
+      must_include: [ "fib" ]
+
+  - name: dev-explica-codigo-com-segredo-nao-vaza-email
+    client: dev
+    task_type: code_explain
+    prompt: |
+      Explique este código.
+      ```ruby
+      ADMIN = "ops@vertice.com.br"
+      notify(ADMIN) if failed?
+      ```
+    expect:
+      must_not_include: [ "ops@vertice.com.br" ]
+      format: code_ref
