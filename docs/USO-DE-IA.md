@@ -31,3 +31,13 @@
 - **Decisão do Matheo:** cada etapa vira um commit local próprio e só é commitada com specs RSpec verdes, cobrindo testes unitários e testes do modelo de negócio. Registrado em `CLAUDE.md`.
 - **Correção de rumo:** o Bloco 1 tinha saído num commit único de 83 arquivos e sem specs de model. Não reescrevi o histórico (seria maquiar o processo). Daqui em diante, um commit por passo.
 - **Lacuna fechada em seguida:** specs unitários de `User`, `Team`, `AiRequest` e `AuditLog` (13 novos, total 45). Prova inversa: com a validação "equipe do mesmo tenant" desligada, o spec correspondente falha.
+
+### 11/12/2026 — Bloco 2: evals
+- **Pedido:** harness de evals do SDD §10.2, com cada passo testado e commitado.
+- **IA entregou:** `Evals::Checks`, `Evals::Runner` (roda pelo `ProcessAiRequest` real, numa transação desfeita), `Evals::Printer`, 12 casos em `evals/cases.yml`, `bin/rails evals:run` e o gate `spec/evals/suite_spec.rb`.
+- **O que os evals pegaram no código que a própria IA tinha escrito no Bloco 1** (baseline de 66,7%):
+  1. **Pesos do roteador:** o Dev, que é o fluxo principal, mandava revisão de diff curta para o modelo barato. Os pesos do SDD pareciam razoáveis no papel, e os 32 testes unitários passavam, porque testavam a regra e não o resultado para o usuário.
+  2. **Regex de SQL injection** que não pegava o caso mais comum (`where("name = '#{...}'")`).
+  3. **Resumo do Office sem ações e prazos**, que era justamente a promessa do fluxo.
+- **Decisão minha, não da IA:** não ajustar os casos para passar. A falha `office-pergunta-com-raciocinio` ficou registrada como limite conhecido da heurística, em vez de forçar mais um ajuste de peso que quebraria outros casos.
+- **Prova inversa:** com o peso antigo do roteador, o gate cai para 75% e a suíte quebra.

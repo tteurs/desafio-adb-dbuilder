@@ -183,7 +183,7 @@ Pontuação de 0 a 1, soma de sinais simples e explicáveis:
 | Sinal | Peso |
 |---|---|
 | Tamanho: `min(tokens_estimados / 1500, 1) × 0.4` | até 0.40 |
-| `task_type`: `code_review` 0.30 · `code_explain` 0.20 · `qa` 0.10 · `summarize` 0.05 · `general` 0.10 | até 0.30 |
+| `task_type`: `code_review` 0.40 · `code_explain` 0.20 · `qa` 0.10 · `summarize` 0.05 · `general` 0.10 | até 0.40 |
 | Contém bloco de código (```) ou diff | 0.15 |
 | Palavras de raciocínio (`analise`, `compare`, `arquitetura`, `por que`, `trade-off`, `refatore`, `estratégia`) | 0.15 |
 
@@ -257,8 +257,20 @@ Cada caso tem `prompt`, `task_type` e verificações:
 - `format` — ex.: `code_review` precisa ter lista de achados; `code_explain` precisa citar o trecho.
 - `max_cost_usd` — teto de custo por caso.
 
-Saída: tabela caso a caso + nota final (% aprovados). Meta: **≥ 90%**; abaixo disso a task sai com código ≠ 0 (pode virar gate de CI).
-Conjunto inicial: ~12 casos (resumo curto, resumo longo, pergunta simples, revisão de diff, explicação de código, prompts com PII, prompt ambíguo na fronteira de 0.50).
+Saída: tabela caso a caso + nota final (% aprovados). Meta: **≥ 90%**; abaixo disso a task sai com código ≠ 0. A mesma verificação roda dentro do RSpec (`spec/evals/suite_spec.rb`): **a suíte quebra se a nota cair**.
+
+Como rodar: `bin/rails evals:run` (ou `EVALS_FILE=outro.yml bin/rails evals:run`). Os casos passam pelo **mesmo** `ProcessAiRequest` de produção, dentro de uma transação desfeita no fim.
+
+**Histórico da nota** (cada passo é um commit):
+| Passo | Nota |
+|---|---|
+| Baseline, sem nenhum ajuste nos casos | 8/12 = 66,7% (reprovado) |
+| Peso de `code_review` 0,30 → 0,40 (diff curto nunca chegava ao `orbita-pro`) | 9/12 = 75,0% |
+| Regex de SQL interpolado com aspas simples dentro da string | 10/12 = 83,3% |
+| `orbita-lite` passa a listar ações e prazos no resumo | 11/12 = 91,7% (aprovado) |
+
+**Falha conhecida, mantida de propósito:** `office-pergunta-com-raciocinio` (pergunta curta pedindo comparação vai para o `orbita-lite`). É o limite da heurística de palavras-chave: subir o peso das palavras de raciocínio mandaria para o modelo caro qualquer resumo que contenha "análise". O caso fica no conjunto como lembrete; a correção de verdade é um classificador de complexidade (roadmap), não mais um ajuste de peso.
+Conjunto: 12 casos em `evals/cases.yml` (6 Office, 6 Dev): resumos curto/longo/com ações, PII que não pode vazar, número de 11 dígitos que não é CPF, pergunta simples × com raciocínio, revisão de diff com problemas × limpo, degradação por orçamento, explicação de código.
 
 > Limite honesto: com modelos simulados, o eval mede o **pipeline** (roteamento, máscara, formato, custo), não inteligência. Com modelo real, as mesmas verificações continuam e entra um juiz (LLM-as-judge com rubrica) para critérios subjetivos. A estrutura do harness não muda.
 
@@ -296,4 +308,6 @@ Tokens fixos e legíveis no seed (ex.: `vertice-ana-token`), impressos no `bin/s
 | 10/12/2026 | Filtro de auditoria por ação chama `action_name`, não `action` | `params[:action]` é reservado pelo Rails (nome da action do controller). |
 | 10/12/2026 | Todos os valores em USD saem com 6 casas (inclusive orçamento) | Com orçamentos pequenos (Acme: US$ 0,05) 2 casas escondiam o consumo. |
 | 10/12/2026 | Prompt precisa ser UTF-8 válido (senão 422) | O teste manual pegou texto em ASCII-8BIT quebrando a normalização de acentos do roteador. |
+| 11/12/2026 | Peso de `code_review` 0,30 → 0,40 | Evals: revisão de diff curta nunca chegava ao `orbita-pro`, que é o modelo que acha os problemas. |
+| 11/12/2026 | Evals viram gate dentro do RSpec | Regressão de qualidade quebra a suíte, não só a task manual. |
 | 10/12/2026 | Registrado: a chamada ao modelo acontece **dentro** do lock da equipe | Simples e correto no MVA (modelo simulado, sem latência real). Com modelo real, segurar o lock por segundos serializa a equipe: o caminho é **reservar** o custo estimado, soltar o lock, chamar o modelo e acertar a diferença depois. |
