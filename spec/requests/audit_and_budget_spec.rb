@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "GET /v1/audit_logs e /v1/budget", type: :request do
-  let(:json) { JSON.parse(response.body) }
+  def json = JSON.parse(response.body) # sem memorizar: vários requests por exemplo
   let(:tenant_a) { create_tenant }
   let(:team_a) { create_team(tenant: tenant_a) }
   let!(:admin_a) { create_user(team: team_a, role: "admin") }

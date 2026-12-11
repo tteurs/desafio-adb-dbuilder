@@ -6,7 +6,7 @@ RSpec.describe "POST/GET /v1/requests", type: :request do
   let!(:user_and_token) { create_user(team:) }
   let(:user) { user_and_token[0] }
   let(:token) { user_and_token[1] }
-  let(:json) { JSON.parse(response.body) }
+  def json = JSON.parse(response.body) # sem memorizar: vários requests por exemplo
 
   def post_request(prompt: "Qual o prazo?", task_type: "qa", client: "office", tok: token)
     post "/v1/requests", params: { prompt:, task_type:, client: }, headers: auth(tok), as: :json
