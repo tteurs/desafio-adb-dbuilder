@@ -1,10 +1,11 @@
 # Evals do Órbita Gateway (SDD §10.2).
+# Nota mínima: 100%. Qualquer caso falhando reprova (e quebra a suíte RSpec).
 # Cada caso descreve a resposta que um usuário real consideraria boa. Os casos NÃO são ajustados
 # para passar: se a nota cair, o problema é do gateway, não do caso.
 #
 # Campos: prompt, task_type, client, budget_usd (padrão 100), spent_pct (gasto prévio no mês)
 # expect: expected_model, must_include, must_not_include, max_words, format (sections|list|code_ref|checklist), max_cost_usd
-min_score: 0.9
+min_score: 1.0
 
 cases:
   # ---------- Office: resumir ----------

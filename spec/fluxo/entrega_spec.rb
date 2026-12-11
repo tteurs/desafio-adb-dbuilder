@@ -24,7 +24,7 @@ RSpec.describe "Entregáveis do desafio" do
     expect(Dir[Rails.root.join("spec/**/*_spec.rb")].size).to be >= 15
     cases = YAML.safe_load_file(Rails.root.join("evals/cases.yml"))
     expect(cases["cases"].size).to be >= 10
-    expect(cases["min_score"]).to be >= 0.9
+    expect(cases["min_score"]).to eq(1.0) # 100%: qualquer caso falhando quebra a suíte
   end
 
   it "fluxos e protótipos do Office e do Dev, com nota de uma linha" do
