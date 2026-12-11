@@ -74,3 +74,9 @@
 - **Docker:** `Dockerfile` de desenvolvimento (Ruby 4.0.10), `docker-compose.yml` (Postgres 16 + Gateway na porta 3100, código montado ao vivo), `bin/docker-entrypoint` e `Makefile` (`start`, `stop`, `restart`, `recreate`, `test`, `evals`, `demo`, `lint` e utilitários).
   - **Verificado:** `make recreate` do zero; dentro do container, 99 specs, evals 100%, rubocop e brakeman limpos e a demo completa; a CLI no host contra a porta 3100. Também o ciclo de vida: `stop` + `start` mantêm os dados, `recreate` zera e refaz o seed.
   - **Tropeço de ambiente:** o OrbStack estava fechado, e depois ficou alguns minutos sem responder. Os comandos `docker` travavam sem erro. Não reiniciei sem perguntar, porque isso derrubaria containers do Matheo; o daemon voltou sozinho.
+
+### 11/12/2026 — Comandos de teste no Makefile
+- **Pedido:** um comando para a suíte completa e um para o end-to-end.
+- **Entregue:** `make test` (suíte completa, já existia, agora com a descrição explícita), `make e2e` e `make test-all` (suíte + e2e + evals + lint).
+- **E2E de verdade:** `script/e2e.sh` roda as CLIs e a API contra o servidor de pé. Diferente do `spec/fluxo`, que chama o app em memória, aqui passam rede, Puma e banco de desenvolvimento. São 17 checagens com código de saída e texto esperado. Prova inversa: com o isolamento quebrado no controller, o e2e falha ("Vértice não lê pedido da Acme") e o `make` sai com erro.
+- **Erro meu pego no teste:** o `make help` filtrava alvos só com letras e hífen, e o `e2e` (tem dígito) sumia da lista.

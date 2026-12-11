@@ -35,7 +35,9 @@ Constrói a imagem, sobe Postgres + Gateway em `http://localhost:3100`, prepara 
 | `make stop` | Para os containers, **mantendo** banco e gems |
 | `make restart` | `stop` + `start` |
 | `make recreate` | Apaga **tudo** (containers, banco, gems), reconstrói e sobe do zero com o seed |
-| `make test` | Suíte RSpec dentro do container, no banco de teste |
+| `make test` | **Suíte completa** RSpec (unitários, regras de negócio, fluxo do desafio, gate de evals) no banco de teste |
+| `make e2e` | **End-to-end**: fluxo do desafio (`spec/fluxo`) + `script/e2e.sh`, que roda as CLIs e a API **contra o servidor de pé**, por HTTP de verdade (17 checagens; refaz o seed) |
+| `make test-all` | Tudo: `test` + `e2e` + `evals` + `lint`. Sai com erro se qualquer parte falhar |
 | `make evals` | Evals com a nota (mínimo 100%) |
 | `make demo` | Demo da apresentação (`DEMO_FAST=1` sem pausas) |
 | `make lint` | Rubocop + Brakeman |
