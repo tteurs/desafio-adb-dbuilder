@@ -1,0 +1,23 @@
+require "rails_helper"
+
+RSpec.describe LlmAdapters do
+  it "calcula custo por tokens de entrada e saída" do
+    lite = described_class.fetch("orbita-lite")
+    expect(lite.cost_usd(1000, 1000)).to eq(BigDecimal("0.002"))
+    pro = described_class.fetch("orbita-pro")
+    expect(pro.cost_usd(1000, 1000)).to eq(BigDecimal("0.04"))
+  end
+
+  it "é determinístico" do
+    pro = described_class.fetch("orbita-pro")
+    a = pro.complete(prompt: "Resuma. Uma frase. Precisa enviar até sexta.", task_type: "summarize")
+    b = pro.complete(prompt: "Resuma. Uma frase. Precisa enviar até sexta.", task_type: "summarize")
+    expect(a).to eq(b)
+  end
+
+  it "o pro aponta problemas conhecidos num diff" do
+    diff = "diff --git a/x b/x\n+ puts user\n+ password = \"123\"\n"
+    text = described_class.fetch("orbita-pro").complete(prompt: diff, task_type: "code_review").text
+    expect(text).to include("debug", "Credencial")
+  end
+end

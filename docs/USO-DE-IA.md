@@ -15,3 +15,14 @@
   - [ ] Validar a escolha de 402 vs 429 para orçamento estourado.
   - [ ] Confirmar a separação conteúdo (`ai_requests`) × metadados (`audit_logs`).
 - **Erro pego na revisão:** o link interno para o "Registro de mudanças" apontava para a seção errada depois de uma renumeração; corrigido.
+
+### 10/12/2026 — Bloco 1: scaffold e Gateway funcional
+- **Pedido:** implementar o SDD aprovado (Rails 8.1 API-only, Postgres, RSpec).
+- **IA entregou:** migrations, models, serviços (`PiiMasker`, `Router`, `BudgetStatus`, `LlmAdapters`, `ProcessAiRequest`), controllers `/v1`, seed e 32 testes.
+- **Erros que a própria execução pegou e foram corrigidos:**
+  1. **Recursão infinita em `Money.format`:** o método chamava `format`, que dentro do módulo é ele mesmo. Troquei por `Kernel.format`.
+  2. **Encoding:** um prompt chegou como ASCII-8BIT e quebrou a normalização de acentos do roteador. Agora força UTF-8 e recusa entrada inválida com 422.
+  3. **Regex de debug pegava a letra `p` solta** (`\bp\b`) e marcava texto comum como "debug esquecido". Removi o `p`.
+  4. **Teste de concorrência que não testava nada:** a primeira versão passava com e sem o lock. Primeiro o limite comportava os dois pedidos; depois as threads nem chegavam a se sobrepor. Corrigido com um limite calculado para caber um pedido só e um modelo "lento" no teste. **Confirmado removendo o `lock!`: o teste falha 3 de 3.**
+  5. **Teste de aviso de orçamento mal montado:** o limite escolhido bloqueava em vez de avisar, porque a estimativa conta 500 tokens de saída. Reescrito partindo de 85% já gasto.
+- **Lição:** teste de concorrência gerado por IA precisa da prova inversa (quebrar o código e ver o teste falhar). Sem isso, um teste verde não prova nada.

@@ -1,0 +1,30 @@
+module LlmAdapters
+  # Modelo barato e rápido: respostas curtas, pouca estrutura.
+  class OrbitaLite < Base
+    include SimulatedText
+
+    def name = "orbita-lite"
+    def price_in_per_1k = "0.0005"
+    def price_out_per_1k = "0.0015"
+    def latency_ms = 300
+
+    private
+
+    def render(prompt, task_type)
+      case task_type
+      when "summarize"
+        "Resumo: " + (content_sentences(prompt).first(2).join(" ").presence || "texto sem conteúdo para resumir.")
+      when "code_review"
+        found = findings(prompt)
+        "Revisão rápida: " + (found.first || "nenhum problema óbvio encontrado.")
+      when "code_explain"
+        line = code_lines(prompt).first.to_s.strip
+        "O trecho `#{line}` é o ponto de entrada do código mostrado."
+      when "qa"
+        "Resposta curta: " + (content_sentences(prompt).last || prompt.strip)
+      else
+        "Ok. " + (content_sentences(prompt).first || prompt.strip)
+      end
+    end
+  end
+end

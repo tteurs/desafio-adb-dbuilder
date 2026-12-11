@@ -1,6 +1,6 @@
 # SDD — Órbita Gateway (fatia funcional)
 
-> Especificação escrita **antes do código**. Status: **rascunho para revisão** (10/12/2026).
+> Especificação escrita **antes do código**. Status: **aprovada em 10/12/2026**; Bloco 1 implementado.
 > Tudo que mudar durante a implementação volta pra cá, com o motivo, na seção [Registro de mudanças](#14-registro-de-mudanças).
 
 ## 1. Objetivo
@@ -126,7 +126,7 @@ Retorna o pedido (mesma forma do 201, sem `warnings`). Escopo: tenant atual; `me
 Situação do orçamento da equipe do usuário no mês corrente: `{ team, month, spent_usd, limit_usd, used_pct, status }`, com `status` ∈ `ok | warning | blocked`.
 
 ### 6.4 `GET /v1/audit_logs`
-Filtros opcionais: `from`, `to` (ISO 8601), `user_id`, `team_id`, `action`. Paginação simples: `page`, `per_page` (máx. 100), ordenado por `occurred_at desc`.
+Filtros opcionais: `from`, `to` (ISO 8601), `user_id`, `team_id`, `action_name`. Paginação simples: `page`, `per_page` (máx. 100), ordenado por `occurred_at desc`.
 - `admin`: todo o tenant. `member`: só eventos em que ele é o ator.
 
 ## 7. Fluxo de um pedido
@@ -293,3 +293,7 @@ Tokens fixos e legíveis no seed (ex.: `vertice-ana-token`), impressos no `bin/s
 | Data | Mudança | Motivo |
 |---|---|---|
 | 10/12/2026 | Versão inicial | — |
+| 10/12/2026 | Filtro de auditoria por ação chama `action_name`, não `action` | `params[:action]` é reservado pelo Rails (nome da action do controller). |
+| 10/12/2026 | Todos os valores em USD saem com 6 casas (inclusive orçamento) | Com orçamentos pequenos (Acme: US$ 0,05) 2 casas escondiam o consumo. |
+| 10/12/2026 | Prompt precisa ser UTF-8 válido (senão 422) | O teste manual pegou texto em ASCII-8BIT quebrando a normalização de acentos do roteador. |
+| 10/12/2026 | Registrado: a chamada ao modelo acontece **dentro** do lock da equipe | Simples e correto no MVA (modelo simulado, sem latência real). Com modelo real, segurar o lock por segundos serializa a equipe: o caminho é **reservar** o custo estimado, soltar o lock, chamar o modelo e acertar a diferença depois. |
