@@ -26,3 +26,8 @@
   4. **Teste de concorrência que não testava nada:** a primeira versão passava com e sem o lock. Primeiro o limite comportava os dois pedidos; depois as threads nem chegavam a se sobrepor. Corrigido com um limite calculado para caber um pedido só e um modelo "lento" no teste. **Confirmado removendo o `lock!`: o teste falha 3 de 3.**
   5. **Teste de aviso de orçamento mal montado:** o limite escolhido bloqueava em vez de avisar, porque a estimativa conta 500 tokens de saída. Reescrito partindo de 85% já gasto.
 - **Lição:** teste de concorrência gerado por IA precisa da prova inversa (quebrar o código e ver o teste falhar). Sem isso, um teste verde não prova nada.
+
+### 11/12/2026 — Regra de processo: commit e teste passo a passo
+- **Decisão do Matheo:** cada etapa vira um commit local próprio e só é commitada com specs RSpec verdes, cobrindo testes unitários e testes do modelo de negócio. Registrado em `CLAUDE.md`.
+- **Correção de rumo:** o Bloco 1 tinha saído num commit único de 83 arquivos e sem specs de model. Não reescrevi o histórico (seria maquiar o processo). Daqui em diante, um commit por passo.
+- **Lacuna fechada em seguida:** specs unitários de `User`, `Team`, `AiRequest` e `AuditLog` (13 novos, total 45). Prova inversa: com a validação "equipe do mesmo tenant" desligada, o spec correspondente falha.
