@@ -19,12 +19,39 @@ O Gateway:
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 12 meses em 4 fases, o que fica de fora, o que mudaria a ordem |
 | [docs/USO-DE-IA.md](docs/USO-DE-IA.md) | Como usei IA, incluindo o que precisou ser corrigido |
 
-## Pré-requisitos
+## Jeito mais rápido: Docker + Makefile
+
+Só precisa de Docker (Docker Desktop, OrbStack ou similar) e `make`.
+
+```bash
+make start
+```
+
+Constrói a imagem, sobe Postgres + Gateway em `http://localhost:3100`, prepara o banco e roda o seed. Na primeira vez leva alguns minutos.
+
+| Comando | O que faz |
+|---|---|
+| `make start` | Sobe o ambiente (build se preciso) e espera ficar saudável |
+| `make stop` | Para os containers, **mantendo** banco e gems |
+| `make restart` | `stop` + `start` |
+| `make recreate` | Apaga **tudo** (containers, banco, gems), reconstrói e sobe do zero com o seed |
+| `make test` | Suíte RSpec dentro do container, no banco de teste |
+| `make evals` | Evals com a nota (mínimo 100%) |
+| `make demo` | Demo da apresentação (`DEMO_FAST=1` sem pausas) |
+| `make lint` | Rubocop + Brakeman |
+| `make seed` / `make logs` / `make shell` / `make console` | Utilitários |
+| `make help` | Lista todos os alvos |
+
+As CLIs rodam no container (`make cli-office ARGS="resumir exemplos/email-cliente.txt"`) ou no host contra a porta 3100 (`ORBITA_URL=http://localhost:3100`). Outra porta: `make start PORT=3200`.
+
+## Sem Docker
+
+### Pré-requisitos
 
 - Ruby 4.0.10 (`.ruby-version` e `mise.toml`; o 4.0.5 tem CVE de execução remota de código)
 - PostgreSQL 14+ rodando localmente (usuário do sistema com permissão de criar banco), ou `DATABASE_URL` apontando para outro
 
-## Instalar
+### Instalar
 
 ```bash
 bin/setup --skip-server
@@ -47,13 +74,13 @@ Tokens legíveis **só para demo local**: no banco fica apenas o SHA-256 deles. 
 bundle exec rspec
 ```
 
-95 specs: unitários (models, serviços, evals, clientes), de regra de negócio (isolamento entre tenants, roteamento, orçamento com aviso/bloqueio, concorrência, auditoria, PII, CLIs ponta a ponta) e, em `spec/fluxo/`, o **teste de fluxo do desafio**. Ele percorre a Parte 1 e a Parte 2 do enunciado num cenário único com dois clientes e confere a lista de entregáveis, incluindo que a spec foi escrita antes do código. A suíte também roda os evals como gate: se a nota cair abaixo de 90%, ela quebra.
+99 specs: unitários (models, serviços, evals, clientes), de regra de negócio (isolamento entre tenants, roteamento, orçamento com aviso/bloqueio, concorrência, auditoria, PII, CLIs ponta a ponta) e, em `spec/fluxo/`, o **teste de fluxo do desafio**. Ele percorre a Parte 1 e a Parte 2 do enunciado num cenário único com dois clientes e confere a lista de entregáveis, incluindo que a spec foi escrita antes do código. A suíte também roda os evals como gate: se **um único** caso de eval falhar, ela quebra (mínimo 100%).
 
 ```bash
 bin/rails evals:run
 ```
 
-Roda os 13 casos de [evals/cases.yml](evals/cases.yml) pelo mesmo caminho de produção e imprime a nota (hoje 12/13 = 92,3%; a falha restante é um limite conhecido, explicado no SDD §10.2).
+Roda os 14 casos de [evals/cases.yml](evals/cases.yml) pelo mesmo caminho de produção e imprime a nota: hoje 14/14 = 100%. A evolução, de 66,7% até 100%, está no SDD §10.2.
 
 ## Rodar o Gateway e as CLIs
 
@@ -125,5 +152,4 @@ Entrega parcial aceita pelo enunciado; tudo abaixo é escolha de escopo, registr
 - **Modelos reais:** os modelos são simulados e determinísticos, para testes e evals reprodutíveis e sem custo. Trocar é escrever um adapter (`LlmAdapters`).
 - **SSO, painel admin, faturamento, API de gestão de tenants:** fora do núcleo pedido; estão no roadmap (Fase 1 e 3).
 - **Row-Level Security, trigger de imutabilidade da auditoria, reserva de custo:** reforços do plano 1→20 clientes (ARQUITETURA §6).
-- **`docker compose`:** citado como alternativa no SDD, mas não entregue. O setup usa Postgres local, e foi validado num clone limpo do repositório.
 - **Interface gráfica:** os protótipos são CLIs, como o enunciado permite; o fluxo está nos diagramas.

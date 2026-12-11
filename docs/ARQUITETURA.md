@@ -72,7 +72,7 @@ flowchart TB
 
 | Componente | Estado |
 |---|---|
-| Gateway: multi-tenant, PII, roteador, orçamento, auditoria, adapters simulados | **Funcional**, 95 testes + 13 evals |
+| Gateway: multi-tenant, PII, roteador, orçamento, auditoria, adapters simulados | **Funcional**, 99 testes + 14 evals (100%) |
 | Identidade | Token por usuário (digest SHA-256), papéis member/admin. Sem SSO. |
 | Clientes | Tenants/equipes no banco, via seed. Sem API de gestão nem faturamento. |
 | Observabilidade | Só auditoria + logs padrão do Rails. |
@@ -89,7 +89,7 @@ flowchart TB
 | **Gasto do mês = `SUM` na hora**, sem saldo materializado | Sem estado duplicado que pode divergir; sempre correto | Custo de consulta cresce com o volume. Índice `(team_id, status, created_at)` segura bem; ver sinal em §6. |
 | **Lock na linha da equipe** durante o pedido | Pedidos simultâneos não estouram o orçamento (teste prova, e falha sem o lock) | Pedidos da mesma equipe são serializados, inclusive durante a chamada ao modelo. Aceitável com modelo simulado; com modelo real vira reserva de custo (§6). |
 | **Bloqueio pelo pior caso** (estimativa com 500 tokens de saída) | Nunca passa do limite | Com orçamento pequeno bloqueia antes de "parecer" cheio; por isso o aviso extra de saldo insuficiente. |
-| **Roteador por heurística explicável** (tamanho, tipo, código, palavras) | Previsível, auditável (`routing_reason` na auditoria), zero custo extra | Erra casos de fronteira; o eval `office-pergunta-com-raciocinio` documenta um deles. |
+| **Roteador por heurística explicável** (tamanho, tipo, código, palavras) | Previsível, auditável (`routing_reason` na auditoria), zero custo extra | Palavra-chave tem limites: precisou de peso por tipo de tarefa e casamento por palavra inteira para acertar os 14 evals. Texto ambíguo novo pode errar; o classificador está no roadmap. |
 | **Auditoria sem conteúdo**, conteúdo mascarado em outra tabela | Trilha pode ter retenção longa e acesso amplo sem expor dado | Investigar um incidente exige cruzar duas tabelas com permissões diferentes. |
 | **PII por regex + dígito verificador** | Rápido, determinístico, sem falso positivo em número qualquer | Não pega nome, endereço, telefone. Sem desmascarar a resposta. |
 | **Modelos simulados determinísticos** | Testes e evals rápidos, sem custo, reproduzíveis | Evals medem o pipeline, não a inteligência do modelo. |

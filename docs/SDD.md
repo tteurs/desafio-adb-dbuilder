@@ -185,7 +185,7 @@ Pontuação de 0 a 1, soma de sinais simples e explicáveis:
 | Tamanho: `min(tokens_estimados / 1500, 1) × 0.4` | até 0.40 |
 | `task_type`: `code_review` 0.40 · `code_explain` 0.20 · `qa` 0.10 · `summarize` 0.05 · `general` 0.10 | até 0.40 |
 | Contém bloco de código (```) ou diff | 0.15 |
-| Palavras de raciocínio (`analise`, `compare`, `arquitetura`, `por que`, `trade-off`, `refatore`, `estratégia`) | 0.15 |
+| Palavras de raciocínio, **palavra inteira** (`analise/análises/analisar`, `compare/comparar/comparação`, `arquitetura`, `por que`, `trade-off`, `refatore/refatorar`, `estratégia`): **0.40** em `qa`/`general` (são o pedido do usuário) · **0.15** em `summarize`/`code_*` (são conteúdo de terceiros) | até 0.40 |
 
 Tokens estimados = `ceil(caracteres / 4)`.
 
@@ -257,7 +257,7 @@ Cada caso tem `prompt`, `task_type` e verificações:
 - `format` — ex.: `code_review` precisa ter lista de achados; `code_explain` precisa citar o trecho.
 - `max_cost_usd` — teto de custo por caso.
 
-Saída: tabela caso a caso + nota final (% aprovados). Meta: **≥ 90%**; abaixo disso a task sai com código ≠ 0. A mesma verificação roda dentro do RSpec (`spec/evals/suite_spec.rb`): **a suíte quebra se a nota cair**.
+Saída: tabela caso a caso + nota final (% aprovados). Meta: **100%** (era ≥ 90% até 11/12); abaixo disso a task sai com código ≠ 0. A mesma verificação roda dentro do RSpec (`spec/evals/suite_spec.rb`): **a suíte quebra se a nota cair**.
 
 Como rodar: `bin/rails evals:run` (ou `EVALS_FILE=outro.yml bin/rails evals:run`). Os casos passam pelo **mesmo** `ProcessAiRequest` de produção, dentro de uma transação desfeita no fim.
 
@@ -269,9 +269,10 @@ Como rodar: `bin/rails evals:run` (ou `EVALS_FILE=outro.yml bin/rails evals:run`
 | Regex de SQL interpolado com aspas simples dentro da string | 10/12 = 83,3% |
 | `orbita-lite` passa a listar ações e prazos no resumo | 11/12 = 91,7% (aprovado) |
 | Novo caso (explicação citava comentário) + correção | 12/13 = 92,3% |
+| Peso de raciocínio por tipo de tarefa + palavra inteira + caso de proteção | **14/14 = 100%** |
 
-**Falha conhecida, mantida de propósito:** `office-pergunta-com-raciocinio` (pergunta curta pedindo comparação vai para o `orbita-lite`). É o limite da heurística de palavras-chave: subir o peso das palavras de raciocínio mandaria para o modelo caro qualquer resumo que contenha "análise". O caso fica no conjunto como lembrete; a correção de verdade é um classificador de complexidade (roadmap), não mais um ajuste de peso.
-Conjunto: 13 casos em `evals/cases.yml` (6 Office, 7 Dev): resumos curto/longo/com ações, PII que não pode vazar, número de 11 dígitos que não é CPF, pergunta simples × com raciocínio, revisão de diff com problemas × limpo, degradação por orçamento, explicação de código (citando código, não comentário).
+**Como a última falha foi resolvida** (`office-pergunta-com-raciocinio`): subir o peso das palavras de raciocínio para todas as tarefas mandaria ao modelo caro qualquer resumo de texto que contenha "análise". A correção foi pesar pela **origem** do texto: em pergunta, as palavras são o pedido do usuário; em resumo e revisão, são conteúdo de terceiros. O caso `office-resumo-com-palavra-de-analise-continua-barato` protege essa troca e **falha se alguém aplicar o peso alto a todas as tarefas**. No caminho apareceu um falso positivo antigo ("por que" casava com "por **que**stões"), corrigido com casamento por palavra inteira. O classificador de complexidade segue no roadmap, mas agora como evolução e não como conserto.
+Conjunto: 14 casos em `evals/cases.yml` (7 Office, 7 Dev): resumos curto/longo/com ações, PII que não pode vazar, número de 11 dígitos que não é CPF, pergunta simples × com raciocínio, revisão de diff com problemas × limpo, degradação por orçamento, explicação de código (citando código, não comentário).
 
 > Limite honesto: com modelos simulados, o eval mede o **pipeline** (roteamento, máscara, formato, custo), não inteligência. Com modelo real, as mesmas verificações continuam e entra um juiz (LLM-as-judge com rubrica) para critérios subjetivos. A estrutura do harness não muda.
 
@@ -296,7 +297,7 @@ Tokens fixos e legíveis no seed (ex.: `vertice-ana-token`), impressos no `bin/s
 
 ## 13. Decisões confirmadas antes do scaffold
 
-1. Rails 8.1 API-only. Ruby 4.0.5 no início, atualizado para **4.0.10** (CVE apontado pelo brakeman). Postgres 14 local; o `docker compose` cogitado aqui **não foi entregue** (ver README, "O que ficou de fora").
+1. Rails 8.1 API-only. Ruby 4.0.5 no início, atualizado para **4.0.10** (CVE apontado pelo brakeman). Postgres 14 local, e desde 11/12 também `docker compose` + Makefile (ver README).
 2. RSpec (em vez de Minitest): mais legível pra apresentar request specs.
 3. 402 para orçamento estourado.
 4. Moeda em USD (preço de modelo é em USD); conversão para BRL fica para a camada de faturamento.
@@ -310,6 +311,8 @@ Tokens fixos e legíveis no seed (ex.: `vertice-ana-token`), impressos no `bin/s
 | 10/12/2026 | Todos os valores em USD saem com 6 casas (inclusive orçamento) | Com orçamentos pequenos (Acme: US$ 0,05) 2 casas escondiam o consumo. |
 | 10/12/2026 | Prompt precisa ser UTF-8 válido (senão 422) | O teste manual pegou texto em ASCII-8BIT quebrando a normalização de acentos do roteador. |
 | 11/12/2026 | Ruby 4.0.5 → 4.0.10 | Brakeman: CVE-2026-132825 (execução remota de código) no 4.0.5. |
+| 11/12/2026 | Peso das palavras de raciocínio por tipo de tarefa (0,40 em pergunta, 0,15 no resto) e casamento por palavra inteira; evals com mínimo 100% | Pedido do Matheo: todos os evals passando. A correção resolve o caso sem a troca que antes impedia (resumo com "análise" indo para o caro). |
+| 11/12/2026 | Ambiente de desenvolvimento em Docker + Makefile | Pedido do Matheo: subir, parar e recriar o ambiente com um comando. |
 | 11/12/2026 | Peso de `code_review` 0,30 → 0,40 | Evals: revisão de diff curta nunca chegava ao `orbita-pro`, que é o modelo que acha os problemas. |
 | 11/12/2026 | Evals viram gate dentro do RSpec | Regressão de qualidade quebra a suíte, não só a task manual. |
 | 11/12/2026 | Bloqueio explica o motivo ("este pedido passaria do limite, restam US$ X") e aviso extra quando o saldo não cobre outro pedido igual | Teste ponta a ponta: com orçamento pequeno, o pior caso do próximo pedido bloqueava a equipe com 69% de uso, sem aviso e com mensagem "esgotado". |

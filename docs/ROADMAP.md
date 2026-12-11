@@ -38,7 +38,7 @@ Fica de fora: Dev, painel admin, faturamento, multi-tenant externo (só a Vérti
 
 Entra:
 - Dev: **bot de PR** (comenta no PR) + CLI; veredito estruturado na API (vira gate opcional de CI).
-- Classificador de complexidade no roteador (a heurística tem limites conhecidos, ex.: `office-pergunta-com-raciocinio`).
+- Classificador de complexidade no roteador. A heurística acerta os 14 evals, mas só depois de ajustes manuais (peso por tipo de tarefa, palavra inteira). Com tráfego real, ela não escala.
 - **Evals online**: amostragem de respostas reais avaliadas por juiz + feedback 👍/👎 do usuário.
 - PII com NER (nomes, endereços, telefones) e tokenização reversível.
 

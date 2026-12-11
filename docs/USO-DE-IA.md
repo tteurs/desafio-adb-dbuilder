@@ -63,3 +63,14 @@
   4. Documentos com números e versões desatualizados (SDD, README, arquitetura).
 - **Teste de fluxo (`spec/fluxo/desafio_spec.rb`):** cenário único com dois clientes, pela API e pelas duas CLIs, com um bloco por requisito do enunciado. Varre o banco inteiro atrás do CPF e do e-mail originais. Prova inversa feita três vezes: quebrando o isolamento, a máscara e o custo na auditoria, o teste falha.
 - **Checklist dos entregáveis (`spec/fluxo/entrega_spec.rb`):** confere cada item de "O que entregar" e, pelo histórico do git, que o SDD (`21fbaf0`) entrou antes do primeiro código (`ed7e6f9`).
+
+### 11/12/2026 — Evals a 100% e ambiente Docker
+- **Pedido do Matheo:** todos os evals passando, com 100% garantidos, e o projeto em Docker com Makefile para subir, parar e recriar o ambiente.
+- **Evals:** a falha que eu tinha mantido de propósito (`office-pergunta-com-raciocinio`) foi resolvida sem o atalho que eu mesmo tinha rejeitado. As palavras de raciocínio agora pesam pela **origem** do texto: 0,40 em pergunta, 0,15 em resumo e revisão. Antes da correção, escrevi o caso de eval que **pega o atalho** (resumo longo com "análise" precisa continuar no modelo barato).
+  - **Erro meu no caso:** a primeira versão era curta demais e o atalho passava nela (nota 0,497 contra o corte de 0,50). Só percebi porque rodei a prova inversa. Alonguei o texto, e agora o atalho falha nesse caso.
+  - **Bug antigo revelado:** "por que" casava com "por **que**stões", porque a busca era por pedaço de texto e não por palavra. Corrigido com palavra inteira, aceitando variações. O falso positivo estava lá desde o Bloco 1.
+  - **Erro meu no spec:** comparei frases de tamanhos diferentes, e o tamanho também pesa na nota. Troquei por tolerância.
+  - O mínimo dos evals subiu para **100%**: um caso falhando quebra a suíte.
+- **Docker:** `Dockerfile` de desenvolvimento (Ruby 4.0.10), `docker-compose.yml` (Postgres 16 + Gateway na porta 3100, código montado ao vivo), `bin/docker-entrypoint` e `Makefile` (`start`, `stop`, `restart`, `recreate`, `test`, `evals`, `demo`, `lint` e utilitários).
+  - **Verificado:** `make recreate` do zero; dentro do container, 99 specs, evals 100%, rubocop e brakeman limpos e a demo completa; a CLI no host contra a porta 3100. Também o ciclo de vida: `stop` + `start` mantêm os dados, `recreate` zera e refaz o seed.
+  - **Tropeço de ambiente:** o OrbStack estava fechado, e depois ficou alguns minutos sem responder. Os comandos `docker` travavam sem erro. Não reiniciei sem perguntar, porque isso derrubaria containers do Matheo; o daemon voltou sozinho.

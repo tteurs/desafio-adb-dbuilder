@@ -29,7 +29,7 @@ A ordem segue a prioridade do enunciado: **Gateway → arquitetura → protótip
 | 3. Orçamento da Acme | 1º ok, 2º com aviso, 3º bloqueado com o motivo, saída 2 | "O bloqueio usa o pior caso do próximo pedido: nunca passa do limite. E avisa antes, porque o primeiro desenho não avisava (já explico)." |
 | 4. Auditoria | Eventos com ator, ação, modelo, custo, sem conteúdo | "A trilha não tem prompt nem resposta: pode ter retenção longa e acesso amplo sem expor dado." |
 | 5. Isolamento | Admin da Vértice lê pedido da Acme → **404** | "404 e não 403: nem confirma que o recurso existe. O tenant vem do token, nunca do corpo." |
-| 6. Evals | 12/13 = 92,3% | "A falha que sobrou é de propósito. Volto nela." |
+| 6. Evals | 14/14 = 100%, mínimo 100% | "Chegar aos 100% sem trapacear teve uma história. Volto nela." |
 
 ### 7:30–10:30 · O Gateway por dentro
 
@@ -45,7 +45,7 @@ Três decisões para defender (uma frase cada, detalhe só se perguntarem):
 Mostrar `git log --oneline` e contar a sequência:
 - **Evals começaram em 66,7%** com todos os testes verdes. Três problemas reais: revisão de diff indo para o modelo barato, regex de SQL injection furada, resumo sem ações. Cada correção virou commit, e a nota subiu: 75 → 83 → 92%.
 - **Rodar as CLIs contra o servidor** pegou mais três: acentos quebrando no terminal, **bloqueio sem aviso a 69% de uso** (falha de desenho na minha própria spec) e explicação citando comentário.
-- **A falha que mantive:** pergunta curta pedindo comparação vai para o modelo barato. Subir o peso das palavras-chave quebraria outros casos; a correção certa é um classificador, e está no roadmap.
+- **A última falha, e por que eu não aceitei o atalho:** pergunta pedindo comparação ia para o modelo barato. O atalho (subir o peso das palavras-chave para tudo) mandaria para o caro qualquer resumo que mencionasse "análise". A correção foi pesar pela origem do texto: pergunta é pedido do usuário; resumo é conteúdo de terceiros. Escrevi primeiro o caso de eval que **pega o atalho**, depois a correção. No caminho, o eval revelou um bug antigo: "por que" casava com "por **que**stões".
 
 Mensagem: *"Teste verde prova a regra; eval prova o resultado para o usuário; e rodar como o usuário roda pega o resto. Eu não confio num só."*
 
@@ -79,9 +79,9 @@ Fazer só: abertura (1 min) → demo passos 1, 3 e 5 (4 min) → "o que os teste
 
 | | |
 |---|---|
-| Testes | 95 specs (unitários + regra de negócio + CLIs ponta a ponta + teste de fluxo do enunciado) |
-| Evals | 13 casos, 12 passando (92,3%), mínimo 90%, gate na suíte |
-| Evolução dos evals | 66,7 → 75,0 → 83,3 → 91,7 → 92,3% |
+| Testes | 99 specs (unitários + regra de negócio + CLIs ponta a ponta + teste de fluxo do enunciado) |
+| Evals | 14 casos, 14 passando (100%), mínimo 100%, gate na suíte |
+| Evolução dos evals | 66,7 → 75,0 → 83,3 → 91,7 → 92,3 → 100% |
 | Commits | ~25, um por passo |
 | Custo por pedido (simulado) | resumo ≈ US$ 0,0001 (lite) · revisão ≈ US$ 0,0035 (pro), ~30× mais cara |
 | Pior caso reservado no bloqueio | 500 tokens de saída do modelo escolhido |
