@@ -72,7 +72,7 @@ flowchart TB
 
 | Componente | Estado |
 |---|---|
-| Gateway: multi-tenant, PII, roteador, orçamento, auditoria, adapters simulados | **Funcional**, 86 testes + 13 evals |
+| Gateway: multi-tenant, PII, roteador, orçamento, auditoria, adapters simulados | **Funcional**, 95 testes + 13 evals |
 | Identidade | Token por usuário (digest SHA-256), papéis member/admin. Sem SSO. |
 | Clientes | Tenants/equipes no banco, via seed. Sem API de gestão nem faturamento. |
 | Observabilidade | Só auditoria + logs padrão do Rails. |

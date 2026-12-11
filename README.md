@@ -21,7 +21,7 @@ O Gateway:
 
 ## Pré-requisitos
 
-- Ruby 4.0.5 (`.ruby-version`)
+- Ruby 4.0.10 (`.ruby-version` e `mise.toml`; o 4.0.5 tem CVE de execução remota de código)
 - PostgreSQL 14+ rodando localmente (usuário do sistema com permissão de criar banco), ou `DATABASE_URL` apontando para outro
 
 ## Instalar
@@ -47,7 +47,7 @@ Tokens legíveis **só para demo local**: no banco fica apenas o SHA-256 deles. 
 bundle exec rspec
 ```
 
-86 specs: unitários (models, serviços, evals, clientes) e de regra de negócio (isolamento entre tenants, roteamento, orçamento com aviso/bloqueio, concorrência, auditoria, PII, CLIs ponta a ponta). A suíte também roda os evals como gate: se a nota cair abaixo de 90%, ela quebra.
+95 specs: unitários (models, serviços, evals, clientes), de regra de negócio (isolamento entre tenants, roteamento, orçamento com aviso/bloqueio, concorrência, auditoria, PII, CLIs ponta a ponta) e, em `spec/fluxo/`, o **teste de fluxo do desafio**. Ele percorre a Parte 1 e a Parte 2 do enunciado num cenário único com dois clientes e confere a lista de entregáveis, incluindo que a spec foi escrita antes do código. A suíte também roda os evals como gate: se a nota cair abaixo de 90%, ela quebra.
 
 ```bash
 bin/rails evals:run

@@ -52,3 +52,14 @@
 - **Erros meus nos testes, corrigidos antes de commitar:** um spec de aviso usava um limite que não provocava o caso; um caso de eval usava `must_not_include`, que também procura no texto enviado ao modelo. A resposta estava certa e o caso, errado. Corrigi o caso e registrei aqui, em vez de mexer no harness para acomodar.
 - **Validação das instruções:** clonei o repositório numa pasta limpa, rodei `bin/setup`, a suíte e os evals contra bancos descartáveis. Tudo passou sem a `master.key`, que não é versionada.
 - **Lição:** teste em memória não substitui rodar o produto como o usuário roda. Os três achados vieram de 10 minutos usando as CLIs.
+
+### 11/12/2026 — Revisão final contra o enunciado original (.docx)
+- **Pedido:** conferir se o documento do desafio está todo coberto, corrigir o que faltasse e criar um teste de fluxo.
+- **Comparação:** o .docx bate com `DESAFIO.md`. Todos os itens das Partes 1, 2 e 3 e da lista "O que entregar" estão cobertos. O ponto mais fraco é o "Dev com agentes": o protótipo é de revisão, sem agente. Agora a justificativa está explícita em PROTOTIPOS, e agentes estão na Fase 4.
+- **O que a revisão achou e foi corrigido:**
+  1. **Ruby 4.0.5 com CVE crítico** (execução remota de código), apontado pelo brakeman que o próprio Rails instala. Atualizado para 4.0.10 e fixado no projeto; specs, evals, rubocop e brakeman limpos.
+  2. **CLI mostrava "ok" ao lado de "bloqueado"**: confuso justamente no momento da demo.
+  3. **Bug nos testes que eu (IA) escrevi no Bloco 1:** `let(:json)` memoriza a primeira resposta. Em exemplos com várias requisições, as checagens seguintes comparavam a resposta antiga; o filtro por período da auditoria, por exemplo, não era testado de verdade. Ao trocar por um método, a suíte continuou verde, então o código estava certo e o teste é que não provava. Achei ao escrever o teste de fluxo, que caiu no mesmo erro.
+  4. Documentos com números e versões desatualizados (SDD, README, arquitetura).
+- **Teste de fluxo (`spec/fluxo/desafio_spec.rb`):** cenário único com dois clientes, pela API e pelas duas CLIs, com um bloco por requisito do enunciado. Varre o banco inteiro atrás do CPF e do e-mail originais. Prova inversa feita três vezes: quebrando o isolamento, a máscara e o custo na auditoria, o teste falha.
+- **Checklist dos entregáveis (`spec/fluxo/entrega_spec.rb`):** confere cada item de "O que entregar" e, pelo histórico do git, que o SDD (`21fbaf0`) entrou antes do primeiro código (`ed7e6f9`).

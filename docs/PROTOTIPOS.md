@@ -129,4 +129,5 @@ Rodar as CLIs contra o servidor de verdade pegou três problemas que os specs n�
 
 - Sem integração com cliente de e-mail, IDE ou GitHub: a CLI prova o fluxo; a integração é trabalho de produto (ver ROADMAP).
 - `revisar` não decide o código de saída pelo veredito (achados ≠ falha). Para virar gate de pre-push, a API devolveria o veredito estruturado, não só texto.
+- **Agentes no Dev:** o enunciado descreve o Dev "com agentes", mas escolhi revisão de diff (sem agente) como primeiro fluxo. Um agente que age sozinho precisa antes de limite de passos e de custo por tarefa no Gateway; sem isso, o orçamento por equipe vira a única trava. Agentes entram na Fase 4 do roadmap.
 - Respostas vêm de modelos simulados (SDD §8.3): mostram o **fluxo e a governança**, não a inteligência de um LLM real.
