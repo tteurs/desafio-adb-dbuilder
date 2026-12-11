@@ -1,3 +1,129 @@
-# Desafio Órbita (ADB Builder) — Tech Lead
+# Órbita: Gateway, Office e Dev
 
-Projeto do desafio técnico. Ver [DESAFIO.md](DESAFIO.md).
+Desafio técnico de Tech Lead (ADB Builder). Uma fatia funcional do **Órbita Gateway**, a camada única de acesso a modelos de IA com governança, e dois protótipos sobre ela: **Office** (resumir com ações e prazos) e **Dev** (revisar o diff antes do PR).
+
+O Gateway:
+- atende **dois tenants com dados isolados** (o tenant vem do token, nunca do pedido);
+- **roteia** cada pedido entre dois modelos simulados por **custo × complexidade**;
+- aplica **orçamento mensal por equipe** com **aviso e bloqueio**;
+- grava **trilha de auditoria** (quem, quando, modelo, custo), sem conteúdo;
+- **mascara CPF e e-mail** antes de o texto chegar ao modelo ou ao banco.
+
+## Documentos
+
+| Documento | Conteúdo |
+|---|---|
+| [docs/SDD.md](docs/SDD.md) | Especificação escrita **antes** do código, com registro de mudanças |
+| [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Desenho da Órbita completa, decisões e trade-offs, MVA, 1→20 clientes |
+| [docs/PROTOTIPOS.md](docs/PROTOTIPOS.md) | Fluxos do Office e do Dev (Mermaid), motivo de cada escolha, saídas reais |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | 12 meses em 4 fases, o que fica de fora, o que mudaria a ordem |
+| [docs/USO-DE-IA.md](docs/USO-DE-IA.md) | Como usei IA, incluindo o que precisou ser corrigido |
+
+## Pré-requisitos
+
+- Ruby 4.0.5 (`.ruby-version`)
+- PostgreSQL 14+ rodando localmente (usuário do sistema com permissão de criar banco), ou `DATABASE_URL` apontando para outro
+
+## Instalar
+
+```bash
+bin/setup --skip-server
+```
+
+Instala as gems, cria o banco, roda as migrations e o seed, que imprime os tokens de demonstração:
+
+| Tenant | Equipe | Orçamento/mês | Usuário | Token |
+|---|---|---|---|---|
+| Vértice | Jurídico | US$ 10,00 | ana (admin) | `vertice-ana-token` |
+| Vértice | Jurídico | US$ 10,00 | bruno | `vertice-bruno-token` |
+| Vértice | Plataforma | US$ 50,00 | carla | `vertice-carla-token` |
+| Acme | Financeiro | US$ 0,02 | diego (admin) | `acme-diego-token` |
+
+Tokens legíveis **só para demo local**: no banco fica apenas o SHA-256 deles. Para voltar ao estado inicial: `bin/rails db:seed:replant`.
+
+## Testes e evals
+
+```bash
+bundle exec rspec
+```
+
+86 specs: unitários (models, serviços, evals, clientes) e de regra de negócio (isolamento entre tenants, roteamento, orçamento com aviso/bloqueio, concorrência, auditoria, PII, CLIs ponta a ponta). A suíte também roda os evals como gate: se a nota cair abaixo de 90%, ela quebra.
+
+```bash
+bin/rails evals:run
+```
+
+Roda os 13 casos de [evals/cases.yml](evals/cases.yml) pelo mesmo caminho de produção e imprime a nota (hoje 12/13 = 92,3%; a falha restante é um limite conhecido, explicado no SDD §10.2).
+
+## Rodar o Gateway e as CLIs
+
+```bash
+bin/rails server -p 3100
+```
+
+Em outro terminal:
+
+```bash
+export ORBITA_URL=http://localhost:3100
+```
+
+```bash
+ORBITA_TOKEN=vertice-bruno-token bin/orbita-office resumir exemplos/email-cliente.txt
+```
+
+```bash
+ORBITA_TOKEN=vertice-carla-token bin/orbita-dev revisar < exemplos/pr-busca.diff
+```
+
+Demo de aviso e bloqueio (a equipe da Acme bloqueia no 3º pedido):
+
+```bash
+for i in 1 2 3; do ORBITA_TOKEN=acme-diego-token bin/orbita-dev revisar < exemplos/pr-busca.diff; done
+```
+
+Outros comandos: `orbita-dev explicar <arquivo>`, `orbita-office orcamento`, `--help` em ambas.
+
+## API
+
+Todas as rotas exigem `Authorization: Bearer <token>`. Erros: `{"error": {"code", "message"}}`.
+
+| Método e rota | O que faz |
+|---|---|
+| `POST /v1/requests` | Pedido ao modelo. Corpo: `prompt`, `task_type` (`summarize`, `qa`, `code_explain`, `code_review`, `general`), `client` (`office`, `dev`, `api`). `201` com resposta, modelo, custo, PII mascarada e orçamento; `402 budget_exceeded`; `422 invalid_request`. |
+| `GET /v1/requests/:id` | Um pedido do tenant (member só os próprios). Outro tenant → `404`. |
+| `GET /v1/budget` | Orçamento da equipe no mês: gasto, limite, %, `ok`/`warning`/`blocked`. |
+| `GET /v1/audit_logs` | Trilha de auditoria. Filtros: `from`, `to` (ISO 8601), `user_id`, `team_id`, `action_name`, `page`, `per_page`. Admin vê o tenant; member, só os próprios eventos. |
+
+```bash
+curl -s -X POST http://localhost:3100/v1/requests \
+  -H "Authorization: Bearer vertice-ana-token" -H "Content-Type: application/json" \
+  -d '{"prompt":"Qual o prazo do contrato?","task_type":"qa","client":"api"}'
+```
+
+```bash
+curl -s "http://localhost:3100/v1/audit_logs?per_page=5" -H "Authorization: Bearer vertice-ana-token"
+```
+
+## Estrutura
+
+```
+app/models/        Tenant, Team, User, AiRequest, AuditLog (append-only), Current
+app/services/      PiiMasker, Router, BudgetStatus, ProcessAiRequest, LlmAdapters (modelos simulados)
+app/controllers/v1 requests, budget, audit_logs
+lib/evals/         runner, verificações e relatório dos evals
+evals/cases.yml    casos de eval
+clients/orbita/    cliente HTTP e CLIs (só stdlib, sem Rails)
+bin/orbita-*       executáveis das CLIs
+exemplos/          e-mail e diff usados na demo
+spec/              testes (RSpec)
+```
+
+## O que ficou de fora (e por quê)
+
+Entrega parcial aceita pelo enunciado; tudo abaixo é escolha de escopo, registrada no SDD e na arquitetura:
+
+- **Modelos reais:** os modelos são simulados e determinísticos, para testes e evals reprodutíveis e sem custo. Trocar é escrever um adapter (`LlmAdapters`).
+- **SSO, painel admin, faturamento, API de gestão de tenants:** fora do núcleo pedido; estão no roadmap (Fase 1 e 3).
+- **Row-Level Security, trigger de imutabilidade da auditoria, reserva de custo:** reforços do plano 1→20 clientes (ARQUITETURA §6).
+- **`docker compose`:** citado como alternativa no SDD, mas não entregue. O setup usa Postgres local, e foi validado num clone limpo do repositório.
+- **Interface gráfica:** os protótipos são CLIs, como o enunciado permite; o fluxo está nos diagramas.

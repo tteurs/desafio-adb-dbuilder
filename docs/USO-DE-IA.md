@@ -41,3 +41,14 @@
   3. **Resumo do Office sem ações e prazos**, que era justamente a promessa do fluxo.
 - **Decisão minha, não da IA:** não ajustar os casos para passar. A falha `office-pergunta-com-raciocinio` ficou registrada como limite conhecido da heurística, em vez de forçar mais um ajuste de peso que quebraria outros casos.
 - **Prova inversa:** com o peso antigo do roteador, o gate cai para 75% e a suíte quebra.
+
+### 11/12/2026 — Bloco 3: protótipos, arquitetura, roadmap, README
+- **Pedido:** CLIs do Office e do Dev sobre o Gateway, fluxos em Mermaid, arquitetura, roadmap e instruções. Cada passo com specs e commit próprio.
+- **IA entregou:** cliente HTTP só com stdlib e transporte injetável. Nos specs, as CLIs rodam contra o app Rails em memória, ou seja, são testes ponta a ponta sem subir servidor. Também `orbita-office`, `orbita-dev`, `docs/PROTOTIPOS.md`, `docs/ARQUITETURA.md`, `docs/ROADMAP.md` e o README.
+- **O que só apareceu rodando de verdade contra o servidor** (os specs estavam verdes):
+  1. **Acentos quebravam a CLI** com o terminal em US-ASCII. Os specs passavam porque o `StringIO` já vinha em UTF-8.
+  2. **Bloqueio sem aviso:** a equipe com orçamento pequeno foi bloqueada com 69% de uso, status `ok` e mensagem "esgotado". O bloqueio usa o pior caso do próximo pedido, e o aviso só olhava o gasto. Foi uma falha de desenho no SDD que eu (IA) escrevi e que nenhum teste cobria. Agora o 402 diz por quê, e há aviso antecipado.
+  3. **`explicar` citava o comentário** em vez do código.
+- **Erros meus nos testes, corrigidos antes de commitar:** um spec de aviso usava um limite que não provocava o caso; um caso de eval usava `must_not_include`, que também procura no texto enviado ao modelo. A resposta estava certa e o caso, errado. Corrigi o caso e registrei aqui, em vez de mexer no harness para acomodar.
+- **Validação das instruções:** clonei o repositório numa pasta limpa, rodei `bin/setup`, a suíte e os evals contra bancos descartáveis. Tudo passou sem a `master.key`, que não é versionada.
+- **Lição:** teste em memória não substitui rodar o produto como o usuário roda. Os três achados vieram de 10 minutos usando as CLIs.
