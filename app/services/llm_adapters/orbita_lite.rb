@@ -20,7 +20,8 @@ module LlmAdapters
         found = findings(prompt)
         "Revisão rápida: " + (found.first || "nenhum problema óbvio encontrado.")
       when "code_explain"
-        line = code_lines(prompt).first.to_s.strip
+        lines = code_lines(prompt)
+        line = (lines.find { |l| !l.strip.match?(%r{\A(#|//|/\*|\*)}) } || lines.first).to_s.strip
         "O trecho `#{line}` é o ponto de entrada do código mostrado."
       when "qa"
         "Resposta curta: " + (content_sentences(prompt).last || prompt.strip)

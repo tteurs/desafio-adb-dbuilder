@@ -26,6 +26,12 @@ RSpec.describe LlmAdapters do
     expect(text).not_to include("Ações")
   end
 
+  it "o lite explica a primeira linha de código, não o comentário (achado no teste ponta a ponta)" do
+    prompt = "Explique este código.\n```ruby\n# conta tokens\nmodule TokenCounter\nend\n```"
+    text = described_class.fetch("orbita-lite").complete(prompt:, task_type: "code_explain").text
+    expect(text).to include("`module TokenCounter`")
+  end
+
   it "o pro aponta problemas conhecidos num diff" do
     diff = "diff --git a/x b/x\n+ puts user\n+ password = \"123\"\n"
     text = described_class.fetch("orbita-pro").complete(prompt: diff, task_type: "code_review").text

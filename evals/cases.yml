@@ -150,3 +150,18 @@ cases:
     expect:
       must_not_include: [ "ops@vertice.com.br" ]
       format: code_ref
+
+  - name: dev-explica-codigo-ignora-comentario
+    client: dev
+    task_type: code_explain
+    prompt: |
+      Explique este código.
+      ```ruby
+      # Estimativa de tokens por caracteres.
+      module TokenCounter
+        def self.estimate(text) = (text.to_s.length / 4.0).ceil
+      end
+      ```
+    expect:
+      # cita a primeira linha de CÓDIGO (entre crases), não o comentário
+      must_include: [ "`module TokenCounter`" ]
