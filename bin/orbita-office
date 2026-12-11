@@ -1,0 +1,3 @@
+#!/usr/bin/env ruby
+require_relative "../clients/orbita/office_cli"
+exit Orbita::OfficeCli.new(ARGV).run
