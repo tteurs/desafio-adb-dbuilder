@@ -34,7 +34,7 @@ module LlmAdapters
     FINDINGS = [
       [ /\b(puts|pp|console\.log|binding\.pry|debugger)\b/, "Saída de debug esquecida no código (`puts`/`console.log`/`debugger`)." ],
       [ /(password|senha|secret|api_key|token)\s*[:=]\s*["'][^"']+["']/i, "Credencial em texto no código; mover para variável de ambiente/cofre." ],
-      [ /(where|execute|find_by_sql)\(\s*["'][^"']*#\{/, "SQL montado com interpolação: risco de SQL injection; usar parâmetros." ],
+      [ /(where|execute|find_by_sql)\(\s*["'].*#\{/, "SQL montado com interpolação: risco de SQL injection; usar parâmetros." ],
       [ /rescue\s*(=>\s*\w+)?\s*$|rescue\s+nil/, "Exceção engolida (`rescue` sem tratamento); o erro some em produção." ],
       [ /\bTODO\b|\bFIXME\b/, "TODO/FIXME entrando no PR; registrar como tarefa ou resolver." ]
     ].freeze

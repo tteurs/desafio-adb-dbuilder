@@ -20,4 +20,10 @@ RSpec.describe LlmAdapters do
     text = described_class.fetch("orbita-pro").complete(prompt: diff, task_type: "code_review").text
     expect(text).to include("debug", "Credencial")
   end
+
+  it "o pro detecta SQL com interpolação mesmo com aspas simples dentro da string (achado dos evals)" do
+    diff = "diff --git a/x b/x\n+ User.where(\"name = '\#{params[:q]}'\")\n"
+    text = described_class.fetch("orbita-pro").complete(prompt: diff, task_type: "code_review").text
+    expect(text).to include("SQL injection")
+  end
 end
