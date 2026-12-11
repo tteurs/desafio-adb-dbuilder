@@ -57,7 +57,9 @@ module Orbita
         EXIT_OK
       elsif res.error_code == "budget_exceeded"
         @stderr.puts "bloqueado: #{res.error_message}"
-        @stderr.puts budget_line(res.body.dig("error", "budget")) if res.body.dig("error", "budget")
+        # Sem a palavra de status: "ok" logo depois de "bloqueado" confundia (achado revisando a demo).
+        b = res.body.dig("error", "budget")
+        @stderr.puts "orçamento: #{b['used_pct']}% usado (US$ #{b['spent_usd']} de #{b['limit_usd']})" if b
         EXIT_BUDGET
       else
         @stderr.puts "erro (#{res.status} #{res.error_code}): #{res.error_message}"

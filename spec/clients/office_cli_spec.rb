@@ -47,6 +47,15 @@ RSpec.describe Orbita::OfficeCli do
     expect(err).to include("bloqueado", "orçamento")
   end
 
+  it "no bloqueio não mostra status 'ok' logo depois de 'bloqueado'" do
+    lite = LlmAdapters.fetch("orbita-lite")
+    team.update!(monthly_budget_usd: (lite.estimated_cost_usd("x" * 400) / 2).round(6))
+    code, _out, err = run_cli(described_class, [ "resumir" ], token:, stdin: email)
+    expect(code).to eq(2)
+    expect(err).to include("passaria do limite", "% usado")
+    expect(err).not_to match(/\bok\)/)
+  end
+
   it "avisa no stderr quando a equipe passa do limiar" do
     user = User.find_by_token(token)
     AiRequest.create!(tenant: team.tenant, team:, user:, prompt_masked: "x", model: "orbita-lite",
