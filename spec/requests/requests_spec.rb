@@ -64,6 +64,34 @@ RSpec.describe "POST/GET /v1/requests", type: :request do
     expect(AuditLog.last.action).to eq("request.blocked")
   end
 
+  describe "orçamento pequeno perto do pior caso (achado no teste ponta a ponta)" do
+    let(:estimated) { LlmAdapters.fetch("orbita-lite").estimated_cost_usd("Qual o prazo?") }
+
+    it "explica que ESTE pedido estouraria, em vez de dizer que o orçamento acabou" do
+      team.update!(monthly_budget_usd: (estimated / 2).round(6))
+      post_request
+      expect(response).to have_http_status(:payment_required)
+      expect(json.dig("error", "message")).to include("passaria do limite", "restam US$")
+      expect(json.dig("error", "message")).not_to include("esgotado")
+    end
+
+    it "avisa quando o saldo restante não cobre outro pedido igual, mesmo abaixo do limiar" do
+      lite = LlmAdapters.fetch("orbita-lite")
+      c = lite.complete(prompt: "Qual o prazo?", task_type: "qa")
+      actual = lite.cost_usd(c.input_tokens, c.output_tokens)
+      team.update!(monthly_budget_usd: (estimated + actual / 2).round(6)) # cabe 1, não cabe 2
+      post_request
+      expect(response).to have_http_status(:created)
+      expect(json.dig("budget", "status")).to eq("ok")
+      expect(json["warnings"]).to include(a_string_including("não cobre outro pedido"))
+    end
+
+    it "não avisa com folga" do
+      post_request
+      expect(json["warnings"]).to eq([])
+    end
+  end
+
   describe "isolamento entre tenants" do
     let(:other_tenant) { create_tenant }
     let(:other_team) { create_team(tenant: other_tenant) }

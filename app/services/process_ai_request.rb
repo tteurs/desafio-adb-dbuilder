@@ -34,7 +34,7 @@ class ProcessAiRequest
       if before.status == "blocked" || before.would_exceed?(estimated)
         block!(team, masked, decision, estimated, before)
       else
-        complete!(team, masked, decision, adapter, before)
+        complete!(team, masked, decision, adapter, before, estimated)
       end
     end
   end
@@ -63,10 +63,16 @@ class ProcessAiRequest
       client: @client, task_type: @task_type, estimated_cost_usd: Money.format(estimated),
       spent_usd: Money.format(before.spent_usd), limit_usd: Money.format(before.limit_usd)
     })
-    Result.new(ai_request: req, budget: before, warnings: [ "Orçamento mensal da equipe #{team.name} esgotado." ])
+    message = if before.status == "blocked"
+      "Orçamento mensal da equipe #{team.name} esgotado."
+    else
+      "Este pedido pode custar até US$ #{Money.format(estimated)} e passaria do limite da equipe #{team.name} " \
+        "(restam US$ #{Money.format(before.limit_usd - before.spent_usd)})."
+    end
+    Result.new(ai_request: req, budget: before, warnings: [ message ])
   end
 
-  def complete!(team, masked, decision, adapter, before)
+  def complete!(team, masked, decision, adapter, before, estimated)
     completion = adapter.complete(prompt: masked.text, task_type: @task_type)
     cost = adapter.cost_usd(completion.input_tokens, completion.output_tokens)
 
@@ -87,6 +93,10 @@ class ProcessAiRequest
         "Orçamento da equipe esgotado; próximos pedidos serão bloqueados." :
         "Equipe atingiu #{after.used_pct}% do orçamento mensal.")
       warn_once!(team, after)
+    elsif after.would_exceed?(estimated)
+      # Com orçamento pequeno, o pior caso do próximo pedido bloqueia antes de o gasto chegar ao
+      # limiar de aviso. Avisa já, para o bloqueio não pegar a equipe de surpresa (achado no teste ponta a ponta).
+      warnings << "Saldo restante (US$ #{Money.format(after.limit_usd - after.spent_usd)}) não cobre outro pedido como este."
     end
     Result.new(ai_request: req, budget: after, warnings:)
   end
