@@ -210,7 +210,7 @@ Interface única: `complete(prompt:, task_type:) → { text:, input_tokens:, out
 - `gasto` = soma de `cost_usd` dos pedidos `completed` da equipe no mês.
 - `custo_estimado` = input estimado + teto de saída do modelo escolhido (500 tokens).
 - **Bloqueio:** se `gasto + custo_estimado > limite` → 402, nada é enviado ao modelo.
-- **Aviso:** se depois do pedido `gasto ≥ limite × warn_threshold_pct/100` → `status: warning` e mensagem em `warnings`. O evento `budget.warning` vai para a auditoria **uma vez por equipe por mês** (na primeira vez que cruza), para não poluir a trilha.
+- **Aviso:** se depois do pedido `gasto ≥ limite × warn_threshold_pct/100` → `status: warning` e mensagem em `warnings`. Também avisa (sem mudar o `status`) quando o saldo restante não cobre outro pedido igual a este, para o bloqueio não pegar a equipe de surpresa. O evento `budget.warning` vai para a auditoria **uma vez por equipe por mês** (na primeira vez que cruza), para não poluir a trilha.
 - Limite `0` = equipe sem acesso.
 
 ## 9. Auditoria
@@ -289,7 +289,7 @@ Ambos são CLIs Ruby, sem dependências além da stdlib, que chamam a API com o 
 |---|---|---|---|
 | Vértice | Jurídico | US$ 10,00 | ana (admin), bruno |
 | Vértice | Plataforma | US$ 50,00 | carla |
-| Acme | Financeiro | US$ 0,05 (para demonstrar aviso e bloqueio rápido) | diego (admin) |
+| Acme | Financeiro | US$ 0,02 (a demo bloqueia no 3º pedido de revisão) | diego (admin) |
 
 Tokens fixos e legíveis no seed (ex.: `vertice-ana-token`), impressos no `bin/setup`. **Só para demo local.**
 
@@ -310,4 +310,6 @@ Tokens fixos e legíveis no seed (ex.: `vertice-ana-token`), impressos no `bin/s
 | 10/12/2026 | Prompt precisa ser UTF-8 válido (senão 422) | O teste manual pegou texto em ASCII-8BIT quebrando a normalização de acentos do roteador. |
 | 11/12/2026 | Peso de `code_review` 0,30 → 0,40 | Evals: revisão de diff curta nunca chegava ao `orbita-pro`, que é o modelo que acha os problemas. |
 | 11/12/2026 | Evals viram gate dentro do RSpec | Regressão de qualidade quebra a suíte, não só a task manual. |
+| 11/12/2026 | Bloqueio explica o motivo ("este pedido passaria do limite, restam US$ X") e aviso extra quando o saldo não cobre outro pedido igual | Teste ponta a ponta: com orçamento pequeno, o pior caso do próximo pedido bloqueava a equipe com 69% de uso, sem aviso e com mensagem "esgotado". |
+| 11/12/2026 | Orçamento da Acme no seed: US$ 0,05 → 0,02 | Demo de aviso + bloqueio em 3 comandos. |
 | 10/12/2026 | Registrado: a chamada ao modelo acontece **dentro** do lock da equipe | Simples e correto no MVA (modelo simulado, sem latência real). Com modelo real, segurar o lock por segundos serializa a equipe: o caminho é **reservar** o custo estimado, soltar o lock, chamar o modelo e acertar a diferença depois. |

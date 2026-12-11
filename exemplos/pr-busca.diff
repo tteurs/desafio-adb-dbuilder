@@ -1,0 +1,10 @@
+diff --git a/app/controllers/users_controller.rb b/app/controllers/users_controller.rb
+--- a/app/controllers/users_controller.rb
++++ b/app/controllers/users_controller.rb
+@@ -10,6 +10,11 @@ class UsersController < ApplicationController
++  def search
++    puts params.inspect
++    api_key = "sk-live-123456"
++    @users = User.where("name = '#{params[:q]}'")
++  end
+-  def old_search; end
