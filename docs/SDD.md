@@ -302,7 +302,82 @@ Tokens fixos e legíveis no seed (ex.: `vertice-ana-token`), impressos no `bin/s
 3. 402 para orçamento estourado.
 4. Moeda em USD (preço de modelo é em USD); conversão para BRL fica para a camada de faturamento.
 
-## 14. Registro de mudanças
+## 14. Administração: catálogo, políticas, painel do cliente e backoffice (v1.1)
+
+> Escrita **antes** do código, como o resto deste documento. Origem: seção "Melhorias futuras" do README (11/12/2026).
+
+### 14.1 Princípios
+- **A regra fica no Gateway.** As telas (painel do cliente e backoffice) só consomem a API. Nenhuma tela acessa o banco.
+- **O cliente restringe, nunca amplia.** A plataforma concede modelos a um tenant (o "plano"). O admin do tenant só consegue limitar esse conjunto por equipe ou usuário.
+- **Negar por padrão.** Tenant sem concessão não usa modelo nenhum. Modelo desativado nunca é roteado.
+- **Toda mudança administrativa é auditada**, sem segredos nos metadados.
+- **Segredos aparecem uma vez.** Tokens de usuário, chaves de operador e tokens de sessão ou de acesso assistido são mostrados só na criação. O banco guarda apenas o SHA-256 deles. O segredo do MFA é guardado criptografado.
+
+### 14.2 Modelo de dados (novo)
+| Tabela | Campos principais | Regra |
+|---|---|---|
+| `llm_models` | `key` (único), `display_name`, `provider`, `version`, `adapter` (`orbita_lite`/`orbita_pro`), `tier` (`lite`/`pro`), `price_in_per_1k`, `price_out_per_1k`, `context_window`, `data_region`, `status` (`testing`/`active`/`deprecated`) | Começa em `testing`. Mudar `adapter`, `tier` ou preço de um modelo `active` o devolve a `testing`. |
+| `tenant_model_grants` | `tenant_id`, `llm_model_id` (único por par) | Concessão da plataforma (o plano). Remover a concessão apaga as políticas do tenant para aquele modelo. |
+| `model_policies` | `tenant_id`, `llm_model_id`, `team_id` **ou** `user_id`, `effect` (`allow`/`deny`) | O modelo precisa estar concedido ao tenant; equipe e usuário precisam ser do tenant. |
+| `eval_runs` | `llm_model_id`, `operator_id`, `score`, `min_score`, `passed`, `fingerprint`, `results` | Resultado dos evals de um modelo candidato. |
+| `operators` | `name`, `email`, `role` (`support`/`ops`), `api_key_digest`, `otp_secret` (criptografado), `last_otp_step`, `disabled_at` | Pessoas da plataforma. Não pertencem a tenant. |
+| `operator_sessions` | `operator_id`, `token_digest`, `expires_at`, `revoked_at` | Sessão de 30 min, criada só com chave + código MFA. |
+| `impersonations` | `operator_id`, `tenant_id`, `token_digest`, `reason`, `expires_at`, `revoked_at` | Acesso assistido: somente leitura, no máximo 30 min. |
+| `platform_audit_logs` | `operator_id`, `action`, `target_type`, `target_id`, `metadata`, `occurred_at` | Append-only, como `audit_logs`. |
+
+Mudanças em tabelas existentes: `users.disabled_at` (usuário desativado não autentica); `audit_logs.actor_id` e `team_id` passam a aceitar nulo e ganham `operator_id`, para registrar no log do cliente o acesso assistido feito por um operador.
+
+### 14.3 Quais modelos um usuário pode usar
+1. Partimos dos modelos **concedidos** ao tenant com status `active` ou `testing` (`testing` concedido = piloto).
+2. Para cada modelo vale a política mais específica: a do **usuário**; se não houver, a da **equipe**; se também não houver, `allow`.
+3. O roteador (§8.2) continua calculando a complexidade e decide o **nível** desejado (`lite` ou `pro`). Depois escolhe, entre os modelos permitidos daquele nível, o mais barato (desempate pela `key`).
+4. Se nenhum modelo permitido for daquele nível, usa o outro nível e registra `routing_reason` com sufixo `policy_fallback`.
+5. Se não houver nenhum modelo permitido, responde `403 no_model_allowed` e não grava pedido.
+
+### 14.4 Evals como porta de entrada
+- `POST /platform/v1/llm_models/:id/eval_runs` roda o conjunto de evals com o candidato **no lugar do modelo do mesmo nível**. O `expected_model` dos casos é comparado por nível, e o custo máximo continua valendo: um candidato caro demais reprova.
+- `POST .../activate` exige um `eval_run` aprovado (nota ≥ `min_score`) com o mesmo `fingerprint` do modelo atual (hash de `adapter`, `tier` e preços). Sem isso: `422 eval_required`.
+
+### 14.5 API de administração do cliente (`/v1/admin`, só `role=admin`)
+| Rota | O que faz |
+|---|---|
+| `GET/POST /v1/admin/teams`, `PATCH /v1/admin/teams/:id` | Equipes, orçamento e limiar de aviso |
+| `GET/POST /v1/admin/users`, `PATCH /v1/admin/users/:id`, `POST /v1/admin/users/:id/rotate_token` | Usuários (o token aparece uma vez), papel, equipe, desativação. Não permite remover o último admin nem desativar a si mesmo. |
+| `GET /v1/admin/models` | Modelos concedidos ao tenant e as políticas de cada um |
+| `GET/POST /v1/admin/model_policies`, `DELETE /v1/admin/model_policies/:id` | Políticas (`allow`/`deny`) por equipe ou usuário |
+| `GET /v1/models` (qualquer usuário) | Modelos que **eu** posso usar agora |
+
+Erros: `403 forbidden` (não admin), `404` (recurso de outro tenant), `422` (validação, incluindo modelo não concedido).
+
+### 14.6 Backoffice da plataforma (`/platform/v1`)
+- **Login:** `POST /platform/v1/sessions` com `Authorization: Bearer <chave do operador>` e `{"otp": "123456"}` (TOTP, RFC 6238). O código não pode ser reutilizado. A rota tem limite de 5 tentativas por minuto por IP, e a resposta de erro é a mesma para chave ou código errados. Devolve um token de sessão de 30 min. `DELETE /platform/v1/session` encerra a sessão.
+- **Perfis:** `support` só lê e pode abrir acesso assistido; `ops` também altera. Escrita com `support` → `403`.
+- **Rotas:** `GET overview` (custo e pedidos do mês por tenant e por modelo, equipes em aviso ou bloqueadas); `llm_models` (listar, criar, alterar, `eval_runs`, `activate`, `deprecate`); `tenants` (listar, ver, criar com o primeiro admin, cujo token aparece uma vez); `PUT/DELETE tenants/:id/grants/:model_id`; `POST tenants/:id/impersonations`, `DELETE impersonations/:id`; `GET audit_logs`.
+- Tokens de tenant não abrem o backoffice, e tokens de operador não abrem a API do tenant.
+
+### 14.7 Acesso assistido ("entrar como o cliente")
+- Exige motivo e dura de 1 a 30 min (padrão 15). O token só serve para **leitura** (`GET`) na API do tenant, com visão de admin. Qualquer escrita → `403 read_only`.
+- O início do acesso fica registrado **nas duas auditorias**: a da plataforma e a **do próprio cliente**, que vê quem entrou, quando e por quê.
+
+### 14.8 Telas
+- `public/painel/` (admin do cliente) e `public/backoffice/` (operadores): HTML + JS sem framework, consumindo só a API.
+- Segurança: CSP `default-src 'self'` sem script inline; `frame-ancestors 'none'`; `nosniff`; `no-referrer`; `no-store`. Os dados são escritos com `textContent`, nunca `innerHTML`. O token fica em `sessionStorage` e some ao fechar a aba.
+
+### 14.9 Testes exigidos
+Unitários para cada model e serviço novo, mais request specs com **prova inversa** para as regras críticas:
+- isolamento entre tenants na API de admin;
+- membro barrado na API de admin;
+- o cliente não amplia além do plano;
+- o roteador nunca usa modelo negado ou não concedido;
+- ativação sem eval aprovado é recusada;
+- login sem MFA ou com código reutilizado é recusado;
+- `support` não altera nada;
+- acesso assistido só lê e expira;
+- tokens de um mundo não abrem o outro.
+
+O e2e (`script/e2e.sh`) ganha o fluxo de administração ponta a ponta.
+
+## 15. Registro de mudanças
 
 | Data | Mudança | Motivo |
 |---|---|---|
