@@ -234,7 +234,15 @@ Entrega parcial aceita pelo enunciado; tudo abaixo é escolha de escopo, registr
 ## Melhorias futuras
 
 > Seção em aberto: os itens entram aqui à medida que forem discutidos e decididos.
+>
+> Princípio dos itens de administração: a **regra fica no Gateway** (API de administração) e as telas apenas a consomem. Nenhuma tela acessa o banco direto, para não contornar isolamento e auditoria. Ordem sugerida: catálogo + políticas → API de administração → painel do cliente → backoffice da plataforma. Tecnologia sugerida para as telas: app Rails separado com Hotwire (ou React, conforme a equipe).
 
 | Melhoria | Motivo | Prioridade | Status |
 |---|---|---|---|
-| _(a definir)_ | | | |
+| **Catálogo de modelos e variantes** no banco: fornecedor, versão, preço, contexto, região dos dados, situação (ativo / em teste / desativado). Adapters leem o preço do catálogo. | Modelos e preços estão fixos no código; trocar ou desativar versão exige deploy. | Alta (com o 1º modelo real) | Proposta |
+| **Políticas de acesso a modelos** por tenant, com ajuste por equipe e usuário (o mais específico vale), modelo padrão por tarefa. O roteador escolhe só entre os permitidos; sem modelo permitido → erro claro. Mudanças auditadas. | Contrato e LGPD (fornecedor/região por cliente), custo por plano, lançamento gradual de versões. | Alta (com o 1º modelo real) | Proposta |
+| **Evals como porta de entrada:** modelo novo só fica ativo no catálogo se passar nos evals. | Reaproveita o harness atual; impede ativar modelo que piora a qualidade. | Média | Proposta |
+| **API de administração** no Gateway (`/admin/v1`) com a regra "o cliente restringe, nunca amplia além do plano". | A regra fica num lugar só, valendo para tela, CLI e automação; testável com os request specs de isolamento. | Alta (pré-requisito do backoffice) | Proposta |
+| **Painel do cliente** (admin do tenant): equipes, usuários, orçamentos, modelos liberados dentro do plano, auditoria e consumo. Só os dados do próprio tenant. | É o que o cliente usa no dia a dia e o que vende; hoje a administração é por seed e console. | Média | Proposta |
+| **Backoffice da plataforma** (equipe da ADB): catálogo, tenants e planos, custo e uso de todos os clientes, alertas. Login separado com SSO e MFA, perfis de acesso (suporte só lê, operação altera), auditoria de toda ação, "entrar como o cliente" só explícito, com prazo e registrado. | Visão de todos os clientes num lugar só; é o ponto mais sensível, por isso o desenho de segurança vem junto. | Média (começa como console Rails auditado) | Proposta |
+| _(próximos itens a definir)_ | | | |
