@@ -7,7 +7,7 @@ PORT    ?= 3100
 URL     := http://localhost:$(PORT)
 
 .DEFAULT_GOAL := help
-.PHONY: help start stop restart recreate status logs build shell console seed test e2e test-all evals lint demo cli-office cli-dev
+.PHONY: help start stop restart recreate status logs build shell console seed test e2e test-all evals lint demo cli-office cli-dev otp
 
 help: ## Lista os alvos
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36mmake %-11s\033[0m %s\n", $$1, $$2}'
@@ -69,3 +69,6 @@ cli-office: ## Office: make cli-office ARGS="resumir exemplos/email-cliente.txt"
 
 cli-dev: ## Dev: make cli-dev ARGS="revisar exemplos/pr-busca.diff" TOKEN=vertice-carla-token
 	$(COMPOSE) exec -e ORBITA_TOKEN=$(or $(TOKEN),vertice-carla-token) app bin/orbita-dev $(ARGS)
+
+otp: ## Código MFA atual dos operadores de demo do backoffice (segredo fixo do seed, só para demo)
+	@$(APP) bin/rails platform:otp SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP 2>/dev/null | tail -1

@@ -67,6 +67,59 @@ tenants=$(curl -s "$ORBITA_URL/v1/audit_logs?per_page=100" -H "Authorization: Be
 code=$(http token-invalido "/v1/budget")
 [ "$code" = "401" ] && ok "token inválido recusado (401)" || nok "token inválido recusado" "HTTP $code"
 
+echo "Administração do cliente (SDD §14.5)"
+# req MÉTODO CAMINHO TOKEN [JSON] -> imprime "código corpo"
+req() {
+  local args=(-s -w '\n%{http_code}' -X "$1" "$ORBITA_URL$2" -H "Authorization: Bearer $3" -H "Content-Type: application/json")
+  [ -n "${4:-}" ] && args+=(-d "$4")
+  local out; out=$(curl "${args[@]}"); printf '%s %s' "${out##*$'\n'}" "${out%$'\n'*}"
+}
+jget() { ruby -rjson -e "d = JSON.parse(STDIN.read); puts($1)"; }
+code_of() { echo "${1%% *}"; }
+body_of() { echo "${1#* }"; }
+expect_code() { [ "$(code_of "$2")" = "$3" ] && ok "$1" || nok "$1" "esperado $3, veio: ${2:0:200}"; }
+
+expect_code "membro não acessa a administração (403)" "$(req GET /v1/admin/teams vertice-bruno-token)" 403
+teams=$(body_of "$(req GET /v1/admin/teams vertice-ana-token)")
+plat_team=$(jget 'd["data"].find { _1["name"] == "Plataforma" }["id"]' <<<"$teams")
+pro_id=$(body_of "$(req GET /v1/admin/models vertice-ana-token)" | jget 'd["data"].find { _1["key"] == "orbita-pro" }["id"]')
+r=$(req POST /v1/admin/model_policies vertice-ana-token "{\"llm_model_id\":$pro_id,\"team_id\":$plat_team,\"effect\":\"deny\"}")
+expect_code "admin nega o orbita-pro para a equipe Plataforma (201)" "$r" 201
+policy_id=$(body_of "$r" | jget 'd["id"]')
+check "com o pro negado, a revisão da Carla cai no lite" 0 "modelo orbita-lite" dev vertice-carla-token revisar exemplos/pr-busca.diff
+expect_code "remove a restrição (204)" "$(req DELETE "/v1/admin/model_policies/$policy_id" vertice-ana-token)" 204
+check "sem a restrição, volta ao pro" 0 "modelo orbita-pro" dev vertice-carla-token revisar exemplos/pr-busca.diff
+other=$(body_of "$(req GET /v1/admin/users acme-diego-token)" | jget 'd["data"].first["id"]')
+expect_code "admin da Vértice não altera usuário da Acme (404)" "$(req PATCH "/v1/admin/users/$other" vertice-ana-token '{"role":"member"}')" 404
+
+echo "Backoffice da plataforma (SDD §14.6 e §14.7)"
+# O login tem limite de 5 tentativas/min por IP e este bloco faz 3: rodar o e2e duas vezes no mesmo minuto dá 429.
+SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+expect_code "chave sem código MFA não entra (401)" "$(req POST /platform/v1/sessions opk-demo-olivia '{}')" 401
+r=$(req POST /platform/v1/sessions opk-demo-olivia "{\"otp\":\"$(bin/rails platform:otp SECRET=$SECRET 2>/dev/null | tail -1)\"}")
+expect_code "ops entra com chave + MFA (201)" "$r" 201
+ops=$(body_of "$r" | jget 'd["token"]')
+r=$(req POST /platform/v1/sessions opk-demo-sergio "{\"otp\":\"$(bin/rails platform:otp SECRET=$SECRET 2>/dev/null | tail -1)\"}")
+sup=$(body_of "$r" | jget 'd["token"]')
+expect_code "token de tenant não abre o backoffice (401)" "$(req GET /platform/v1/overview vertice-ana-token)" 401
+expect_code "sessão de operador não abre a API do tenant (401)" "$(req GET /v1/models "$ops")" 401
+cand=$(body_of "$(req GET /platform/v1/llm_models "$ops")" | jget 'd["data"].find { _1["key"] == "orbita-pro-2" }["id"]')
+expect_code "support não ativa modelo (403)" "$(req POST "/platform/v1/llm_models/$cand/activate" "$sup")" 403
+expect_code "sem eval aprovado, ops também não ativa (422)" "$(req POST "/platform/v1/llm_models/$cand/activate" "$ops")" 422
+r=$(req POST "/platform/v1/llm_models/$cand/eval_runs" "$ops")
+[ "$(body_of "$r" | jget 'd["passed"]')" = "true" ] && ok "candidato passa nos evals" || nok "candidato passa nos evals" "${r:0:200}"
+expect_code "com eval aprovado, ativa (200)" "$(req POST "/platform/v1/llm_models/$cand/activate" "$ops")" 200
+vertice=$(body_of "$(req GET /platform/v1/tenants "$sup")" | jget 'd["data"].find { _1["slug"] == "vertice" }["id"]')
+r=$(req POST "/platform/v1/tenants/$vertice/impersonations" "$sup" '{"reason":"e2e: conferir auditoria","minutes":5}')
+expect_code "support abre acesso assistido (201)" "$r" 201
+imp=$(body_of "$r" | jget 'd["token"]')
+expect_code "acesso assistido lê usuários (200)" "$(req GET /v1/admin/users "$imp")" 200
+expect_code "acesso assistido não escreve (403)" "$(req POST /v1/admin/teams "$imp" '{"name":"X","monthly_budget_usd":"1"}')" 403
+seen=$(body_of "$(req GET "/v1/audit_logs?action_name=platform.impersonation.started" vertice-ana-token)" | jget 'd["data"].size')
+[ "$seen" = "1" ] && ok "o cliente vê o acesso assistido na própria auditoria" || nok "cliente vê o acesso assistido" "$seen eventos"
+expect_code "logout encerra a sessão (204)" "$(req DELETE /platform/v1/session "$ops")" 204
+expect_code "sessão encerrada não vale mais (401)" "$(req GET /platform/v1/overview "$ops")" 401
+
 bin/rails db:seed:replant >/dev/null 2>&1
 echo
 echo "e2e: $pass ok, $fail falha(s) (dados de demonstração restaurados)"
