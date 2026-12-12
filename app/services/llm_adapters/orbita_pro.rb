@@ -3,9 +3,9 @@ module LlmAdapters
   class OrbitaPro < Base
     include SimulatedText
 
-    def name = "orbita-pro"
-    def price_in_per_1k = "0.0100"
-    def price_out_per_1k = "0.0300"
+    def default_name = "orbita-pro"
+    def default_price_in = "0.0100"
+    def default_price_out = "0.0300"
     def latency_ms = 1200
 
     private

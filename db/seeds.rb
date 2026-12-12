@@ -9,9 +9,12 @@ DEMO = [
   ] }
 ].freeze
 
+LlmCatalog.ensure_defaults!
+
 puts "Tokens de demonstração:"
 DEMO.each do |t|
   tenant = Tenant.find_or_create_by!(slug: t[:tenant][1]) { |x| x.name = t[:tenant][0] }
+  LlmCatalog.grant_active!(tenant)
   t[:teams].each do |tm|
     team = tenant.teams.find_or_create_by!(name: tm[:name]) { |x| x.monthly_budget_usd = tm[:budget] }
     tm[:users].each do |(name, role)|

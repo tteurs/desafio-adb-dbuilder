@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -56,6 +56,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.index ["tenant_id"], name: "index_audit_logs_on_tenant_id"
   end
 
+  create_table "llm_models", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "display_name", null: false
+    t.string "provider", default: "orbita", null: false
+    t.string "version", default: "1", null: false
+    t.string "adapter", null: false
+    t.string "tier", null: false
+    t.decimal "price_in_per_1k", precision: 10, scale: 6, null: false
+    t.decimal "price_out_per_1k", precision: 10, scale: 6, null: false
+    t.integer "context_window", default: 8000, null: false
+    t.string "data_region", default: "br", null: false
+    t.string "status", default: "testing", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_llm_models_on_key", unique: true
+    t.index ["tier", "status"], name: "index_llm_models_on_tier_and_status"
+  end
+
   create_table "teams", force: :cascade do |t|
     t.bigint "tenant_id", null: false
     t.string "name", null: false
@@ -64,6 +82,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tenant_id"], name: "index_teams_on_tenant_id"
+  end
+
+  create_table "tenant_model_grants", force: :cascade do |t|
+    t.bigint "tenant_id", null: false
+    t.bigint "llm_model_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["llm_model_id"], name: "index_tenant_model_grants_on_llm_model_id"
+    t.index ["tenant_id", "llm_model_id"], name: "index_tenant_model_grants_on_tenant_id_and_llm_model_id", unique: true
+    t.index ["tenant_id"], name: "index_tenant_model_grants_on_tenant_id"
   end
 
   create_table "tenants", force: :cascade do |t|
@@ -97,6 +125,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   add_foreign_key "audit_logs", "tenants"
   add_foreign_key "audit_logs", "users", column: "actor_id"
   add_foreign_key "teams", "tenants"
+  add_foreign_key "tenant_model_grants", "llm_models"
+  add_foreign_key "tenant_model_grants", "tenants"
   add_foreign_key "users", "teams"
   add_foreign_key "users", "tenants"
 end

@@ -8,6 +8,8 @@ module V1
       else
         render status: :created, json: AiRequestPresenter.call(result.ai_request, budget: result.budget, warnings: result.warnings)
       end
+    rescue ProcessAiRequest::NoModelAllowed => e
+      render_error(:forbidden, "no_model_allowed", e.message)
     rescue ProcessAiRequest::Invalid => e
       render_error(:unprocessable_content, "invalid_request", e.message)
     end

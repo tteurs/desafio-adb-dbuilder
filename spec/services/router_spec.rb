@@ -61,4 +61,29 @@ RSpec.describe Router do
     expect(d.complexity).to be >= 0.75
     expect(d.model).to eq("orbita-pro")
   end
+
+  describe "escolha dentro dos modelos permitidos (SDD §14.3)" do
+    let(:hard) { "Revise:\n```\ndiff --git a/a b/a\n+ x\n```" }
+    let(:lite) { LlmModel.find_by!(key: "orbita-lite") }
+    let(:pro) { LlmModel.find_by!(key: "orbita-pro") }
+
+    it "sem modelo permitido, a decisão não tem modelo" do
+      d = described_class.call(prompt: "oi", task_type: "qa", budget_status: "ok", models: [])
+      expect(d).not_to be_allowed
+      expect(d.model).to be_nil
+    end
+
+    it "sem modelo do nível pedido, usa o outro e marca policy_fallback" do
+      d = described_class.call(prompt: hard, task_type: "code_review", budget_status: "ok", models: [ lite ])
+      expect(d.tier).to eq("pro")
+      expect(d.model).to eq("orbita-lite")
+      expect(d.reason).to end_with(";policy_fallback")
+    end
+
+    it "ignora modelo desativado mesmo que venha na lista" do
+      pro.status = "deprecated"
+      d = described_class.call(prompt: hard, task_type: "code_review", budget_status: "ok", models: [ lite, pro ])
+      expect(d.model).to eq("orbita-lite")
+    end
+  end
 end

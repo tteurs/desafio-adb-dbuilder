@@ -26,6 +26,7 @@ module Evals
       results = []
       ActiveRecord::Base.transaction do
         tenant = Tenant.create!(name: "Evals", slug: "evals-#{SecureRandom.hex(4)}")
+        grant_models!(tenant)
         @cases.each { |c| results << run_case(tenant, c) }
         raise ActiveRecord::Rollback
       end
@@ -45,6 +46,10 @@ module Evals
       req = result.ai_request
       CaseResult.new(name: spec["name"], model: req.model, cost_usd: req.cost_usd,
                      failures: Checks.run(spec.fetch("expect", {}), req))
+    end
+
+    def grant_models!(tenant)
+      LlmModel.where(status: "active").find_each { |m| tenant.tenant_model_grants.create!(llm_model: m) }
     end
 
     # Simula equipe que já gastou X% do mês (para casos de degradação por orçamento).

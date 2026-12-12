@@ -1,8 +1,13 @@
 # Fábricas mínimas, sem gem extra.
 module Factories
-  def create_tenant(slug: "t#{SecureRandom.hex(3)}")
-    Tenant.create!(name: slug.capitalize, slug:)
+  # Por padrão o tenant recebe todos os modelos ativos do catálogo (como no seed); grants: false = nenhum.
+  def create_tenant(slug: "t#{SecureRandom.hex(3)}", grants: true)
+    tenant = Tenant.create!(name: slug.capitalize, slug:)
+    LlmCatalog.grant_active!(tenant) if grants
+    tenant
   end
+
+  def llm_model(key) = LlmModel.find_by!(key:)
 
   def create_team(tenant:, budget: "10.00", warn: 80, name: "Equipe #{SecureRandom.hex(2)}")
     tenant.teams.create!(name:, monthly_budget_usd: budget, warn_threshold_pct: warn)
@@ -16,4 +21,8 @@ module Factories
   def auth(token) = { "Authorization" => "Bearer #{token}" }
 end
 
-RSpec.configure { |c| c.include Factories }
+RSpec.configure do |c|
+  c.include Factories
+  # O catálogo de fábrica existe em todo teste (o schema.rb não carrega dados).
+  c.before(:suite) { LlmCatalog.ensure_defaults! }
+end

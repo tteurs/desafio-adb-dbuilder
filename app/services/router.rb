@@ -1,6 +1,8 @@
 # Regra de custo × complexidade (SDD §8.2). Pontuação 0..1 a partir de sinais simples e explicáveis.
 class Router
-  Decision = Data.define(:model, :complexity, :reason)
+  Decision = Data.define(:model, :tier, :complexity, :reason, :llm_model) do
+    def allowed? = !llm_model.nil?
+  end
 
   THRESHOLD = 0.50
   KEEP_PRO_ON_WARNING = 0.75
@@ -30,15 +32,27 @@ class Router
     (size + task + code + reasoning).round(3)
   end
 
-  def call(prompt:, task_type:, budget_status:)
+  # `models`: os modelos que este usuário pode usar (ModelAccess). O roteador decide o NÍVEL pela
+  # complexidade e escolhe o mais barato permitido daquele nível; sem nenhum no nível, usa o outro (SDD §14.3).
+  def call(prompt:, task_type:, budget_status:, models: LlmModel.routable.to_a)
     score = self.class.complexity(prompt, task_type)
+    tier, reason =
+      if score < THRESHOLD then [ "lite", "complexity<#{THRESHOLD}" ]
+      elsif budget_status == "warning" && score < KEEP_PRO_ON_WARNING then [ "lite", "budget_warning:complexity<#{KEEP_PRO_ON_WARNING}" ]
+      else [ "pro", "complexity>=#{THRESHOLD}" ]
+      end
 
-    if score < THRESHOLD
-      Decision.new(model: "orbita-lite", complexity: score, reason: "complexity<#{THRESHOLD}")
-    elsif budget_status == "warning" && score < KEEP_PRO_ON_WARNING
-      Decision.new(model: "orbita-lite", complexity: score, reason: "budget_warning:complexity<#{KEEP_PRO_ON_WARNING}")
-    else
-      Decision.new(model: "orbita-pro", complexity: score, reason: "complexity>=#{THRESHOLD}")
+    pick = pick(models, tier)
+    if pick.nil? && (pick = pick(models, tier == "pro" ? "lite" : "pro"))
+      reason = "#{reason};policy_fallback"
     end
+    Decision.new(model: pick&.key, tier:, complexity: score, reason:, llm_model: pick)
+  end
+
+  private
+
+  def pick(models, tier)
+    models.select { |m| m.tier == tier && m.routable? }
+          .min_by { |m| [ m.price_out_per_1k, m.price_in_per_1k, m.key ] }
   end
 end

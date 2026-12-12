@@ -3,9 +3,9 @@ module LlmAdapters
   class OrbitaLite < Base
     include SimulatedText
 
-    def name = "orbita-lite"
-    def price_in_per_1k = "0.0005"
-    def price_out_per_1k = "0.0015"
+    def default_name = "orbita-lite"
+    def default_price_in = "0.0005"
+    def default_price_out = "0.0015"
     def latency_ms = 300
 
     private

@@ -43,4 +43,11 @@ RSpec.describe LlmAdapters do
     text = described_class.fetch("orbita-pro").complete(prompt: diff, task_type: "code_review").text
     expect(text).to include("SQL injection")
   end
+
+  it "o adapter usa nome e preço do catálogo, não os de fábrica" do
+    model = LlmModel.new(key: "pro-x", adapter: "orbita_pro", tier: "pro", price_in_per_1k: "0.001", price_out_per_1k: "0.002")
+    adapter = described_class.for(model)
+    expect(adapter.name).to eq("pro-x")
+    expect(adapter.cost_usd(1000, 1000)).to eq(BigDecimal("0.003"))
+  end
 end

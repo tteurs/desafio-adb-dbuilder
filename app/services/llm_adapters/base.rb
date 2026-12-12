@@ -4,9 +4,16 @@ module LlmAdapters
     Completion = Data.define(:text, :input_tokens, :output_tokens, :latency_ms)
     MAX_OUTPUT_TOKENS = 500
 
-    def name = raise(NotImplementedError)
-    def price_in_per_1k = raise(NotImplementedError)
-    def price_out_per_1k = raise(NotImplementedError)
+    # Sem argumentos, usa os valores de fábrica do adapter; o catálogo passa nome e preço reais.
+    def initialize(name: nil, price_in_per_1k: nil, price_out_per_1k: nil)
+      @name = name&.to_s
+      @price_in = price_in_per_1k&.to_s
+      @price_out = price_out_per_1k&.to_s
+    end
+
+    def name = @name || default_name
+    def price_in_per_1k = @price_in || default_price_in
+    def price_out_per_1k = @price_out || default_price_out
     def latency_ms = raise(NotImplementedError)
 
     def complete(prompt:, task_type:)

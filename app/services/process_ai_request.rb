@@ -1,6 +1,7 @@
 # Orquestra um pedido ponta a ponta (SDD §7): máscara → roteamento → orçamento → modelo → auditoria.
 class ProcessAiRequest
   class Invalid < StandardError; end
+  class NoModelAllowed < StandardError; end
 
   Result = Data.define(:ai_request, :budget, :warnings) do
     def blocked? = ai_request.status == "blocked"
@@ -27,8 +28,12 @@ class ProcessAiRequest
     Team.transaction do
       team.lock!
       before = BudgetStatus.for(team)
-      decision = Router.call(prompt: masked.text, task_type: @task_type, budget_status: before.status)
-      adapter = LlmAdapters.fetch(decision.model)
+      decision = Router.call(prompt: masked.text, task_type: @task_type, budget_status: before.status,
+                             models: ModelAccess.allowed_for(@user))
+      # Negar por padrão: sem modelo concedido/permitido não há pedido (SDD §14.1).
+      raise NoModelAllowed, "Nenhum modelo liberado para você. Fale com o admin da sua empresa." unless decision.allowed?
+
+      adapter = LlmAdapters.for(decision.llm_model)
       estimated = adapter.estimated_cost_usd(masked.text)
 
       if before.status == "blocked" || before.would_exceed?(estimated)
