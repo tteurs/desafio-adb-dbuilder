@@ -29,3 +29,21 @@ DEMO.each do |t|
     end
   end
 end
+
+# Modelo candidato em teste (não concedido a ninguém): para demonstrar evals como porta no backoffice.
+LlmModel.find_or_create_by!(key: "orbita-pro-2") do |m|
+  m.assign_attributes(display_name: "Órbita Pro 2 (candidato)", adapter: "orbita_pro", tier: "pro",
+                      price_in_per_1k: "0.0080", price_out_per_1k: "0.0240", status: "testing")
+end
+
+# Operadores do backoffice. Chaves e segredos MFA FIXOS só para demo local; em produção use
+# `bin/rails platform:operator`, que gera segredos aleatórios e mostra uma vez.
+DEMO_OTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP".freeze
+puts "\nOperadores do backoffice (demo; código MFA: bin/rails platform:otp SECRET=#{DEMO_OTP_SECRET}):"
+[ [ "Olivia", "olivia@orbita.dev", "ops" ], [ "Sergio", "sergio@orbita.dev", "support" ] ].each do |(name, email, role)|
+  key = "opk-demo-#{name.downcase}"
+  Operator.find_or_create_by!(email:) do |o|
+    o.assign_attributes(name:, role:, api_key_digest: Operator.digest(key), otp_secret: DEMO_OTP_SECRET)
+  end
+  puts "  #{name.ljust(7)} #{role.ljust(8)} #{key}"
+end
