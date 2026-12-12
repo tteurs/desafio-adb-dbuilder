@@ -1,6 +1,13 @@
 Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
 
+  namespace :platform do
+    namespace :v1 do
+      resources :sessions, only: :create
+      resource :session, only: %i[show destroy]
+    end
+  end
+
   namespace :v1 do
     resources :requests, only: %i[create show]
     resource :budget, only: :show

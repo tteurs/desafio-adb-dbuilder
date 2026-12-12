@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_120300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_120400) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -105,6 +105,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120300) do
     t.check_constraint "effect::text = ANY (ARRAY['allow'::character varying, 'deny'::character varying]::text[])", name: "model_policies_effect"
   end
 
+  create_table "operator_sessions", force: :cascade do |t|
+    t.bigint "operator_id", null: false
+    t.string "token_digest", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.index ["operator_id"], name: "index_operator_sessions_on_operator_id"
+    t.index ["token_digest"], name: "index_operator_sessions_on_token_digest", unique: true
+  end
+
+  create_table "operators", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "email", null: false
+    t.string "role", default: "support", null: false
+    t.string "api_key_digest", null: false
+    t.text "otp_secret", null: false
+    t.bigint "last_otp_step"
+    t.datetime "disabled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["api_key_digest"], name: "index_operators_on_api_key_digest", unique: true
+    t.index ["email"], name: "index_operators_on_email", unique: true
+  end
+
+  create_table "platform_audit_logs", force: :cascade do |t|
+    t.bigint "operator_id"
+    t.string "action", null: false
+    t.string "target_type"
+    t.bigint "target_id"
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "occurred_at", null: false
+    t.index ["occurred_at"], name: "index_platform_audit_logs_on_occurred_at"
+    t.index ["operator_id"], name: "index_platform_audit_logs_on_operator_id"
+  end
+
   create_table "teams", force: :cascade do |t|
     t.bigint "tenant_id", null: false
     t.string "name", null: false
@@ -157,10 +192,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120300) do
   add_foreign_key "audit_logs", "tenants"
   add_foreign_key "audit_logs", "users", column: "actor_id"
   add_foreign_key "eval_runs", "llm_models"
+  add_foreign_key "eval_runs", "operators"
   add_foreign_key "model_policies", "llm_models"
   add_foreign_key "model_policies", "teams"
   add_foreign_key "model_policies", "tenants"
   add_foreign_key "model_policies", "users"
+  add_foreign_key "operator_sessions", "operators"
+  add_foreign_key "platform_audit_logs", "operators"
   add_foreign_key "teams", "tenants"
   add_foreign_key "tenant_model_grants", "llm_models"
   add_foreign_key "tenant_model_grants", "tenants"
