@@ -46,4 +46,41 @@ RSpec.describe LlmModel do
     expect(m).not_to be_routable
     expect(LlmModel.routable).not_to include(m)
   end
+
+  describe "ativação com evals como porta (SDD §14.4)" do
+    def eval_run(model, passed: true, fingerprint: model.fingerprint)
+      EvalRun.create!(llm_model: model, score: passed ? 1 : 0.5, min_score: 1, passed:, fingerprint:)
+    end
+
+    it "sem eval aprovado não ativa" do
+      m = build.tap(&:save!)
+      expect { m.activate! }.to raise_error(LlmModel::EvalRequired)
+      expect(m.reload.status).to eq("testing")
+    end
+
+    it "eval reprovado não conta" do
+      m = build.tap(&:save!)
+      eval_run(m, passed: false)
+      expect { m.activate! }.to raise_error(LlmModel::EvalRequired)
+    end
+
+    it "com eval aprovado para a configuração atual, ativa" do
+      m = build.tap(&:save!)
+      eval_run(m)
+      m.activate!
+      expect(m.reload.status).to eq("active")
+    end
+
+    it "eval aprovado antes de mudar o preço não vale mais" do
+      m = build.tap(&:save!)
+      eval_run(m)
+      m.update!(price_out_per_1k: "0.001")
+      expect { m.activate! }.to raise_error(LlmModel::EvalRequired)
+    end
+
+    it "o registro do eval é imutável" do
+      run = eval_run(build.tap(&:save!))
+      expect { run.update!(passed: false) }.to raise_error(ActiveRecord::ReadOnlyRecord)
+    end
+  end
 end

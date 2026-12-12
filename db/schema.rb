@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_120200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -54,6 +54,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120100) do
     t.index ["team_id"], name: "index_audit_logs_on_team_id"
     t.index ["tenant_id", "occurred_at"], name: "index_audit_logs_on_tenant_id_and_occurred_at"
     t.index ["tenant_id"], name: "index_audit_logs_on_tenant_id"
+  end
+
+  create_table "eval_runs", force: :cascade do |t|
+    t.bigint "llm_model_id", null: false
+    t.bigint "operator_id"
+    t.decimal "score", precision: 5, scale: 4, null: false
+    t.decimal "min_score", precision: 5, scale: 4, null: false
+    t.boolean "passed", null: false
+    t.string "fingerprint", null: false
+    t.jsonb "results", default: [], null: false
+    t.datetime "created_at", null: false
+    t.index ["llm_model_id", "created_at"], name: "index_eval_runs_on_llm_model_id_and_created_at"
+    t.index ["llm_model_id"], name: "index_eval_runs_on_llm_model_id"
   end
 
   create_table "llm_models", force: :cascade do |t|
@@ -142,6 +155,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120100) do
   add_foreign_key "audit_logs", "teams"
   add_foreign_key "audit_logs", "tenants"
   add_foreign_key "audit_logs", "users", column: "actor_id"
+  add_foreign_key "eval_runs", "llm_models"
   add_foreign_key "model_policies", "llm_models"
   add_foreign_key "model_policies", "teams"
   add_foreign_key "model_policies", "tenants"

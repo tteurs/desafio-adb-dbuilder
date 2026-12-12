@@ -17,14 +17,17 @@ module Evals
 
     def self.load(path = DEFAULT_FILE) = YAML.safe_load_file(path)
 
-    def initialize(suite)
+    # candidate: um LlmModel que entra no lugar dos modelos ativos do mesmo nível (SDD §14.4).
+    def initialize(suite, candidate: nil)
       @cases = suite.fetch("cases")
       @min_score = suite.fetch("min_score", 0.9).to_f
+      @candidate = candidate
     end
 
     def call
       results = []
-      ActiveRecord::Base.transaction do
+      # requires_new: savepoint próprio, para o rollback valer mesmo dentro de outra transação.
+      ActiveRecord::Base.transaction(requires_new: true) do
         tenant = Tenant.create!(name: "Evals", slug: "evals-#{SecureRandom.hex(4)}")
         grant_models!(tenant)
         @cases.each { |c| results << run_case(tenant, c) }
@@ -44,12 +47,23 @@ module Evals
       result = ProcessAiRequest.call(user:, prompt: spec.fetch("prompt"),
                                      client: spec["client"], task_type: spec["task_type"])
       req = result.ai_request
-      CaseResult.new(name: spec["name"], model: req.model, cost_usd: req.cost_usd,
-                     failures: Checks.run(spec.fetch("expect", {}), req))
+      CaseResult.new(name: spec["name"], model: req.model, cost_usd: req.cost_usd, failures: check(spec.fetch("expect", {}), req))
     end
 
     def grant_models!(tenant)
-      LlmModel.where(status: "active").find_each { |m| tenant.tenant_model_grants.create!(llm_model: m) }
+      models = LlmModel.where(status: "active")
+      models = models.where.not(tier: @candidate.tier).to_a + [ @candidate ] if @candidate
+      models.each { |m| tenant.tenant_model_grants.create!(llm_model: m) }
+    end
+
+    # Com candidato, o modelo esperado é comparado pelo NÍVEL: "orbita-pro" esperado aceita o candidato pro.
+    def check(expect, req)
+      return Checks.run(expect, req) unless @candidate && expect["expected_model"]
+
+      wanted = LlmModel.find_by(key: expect["expected_model"])&.tier
+      got = LlmModel.find_by(key: req.model)&.tier
+      tier_failure = wanted == got ? [] : [ "nível: esperado #{wanted}, veio #{got} (#{req.model})" ]
+      tier_failure + Checks.run(expect.except("expected_model"), req)
     end
 
     # Simula equipe que já gastou X% do mês (para casos de degradação por orçamento).

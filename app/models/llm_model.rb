@@ -11,6 +11,9 @@ class LlmModel < ApplicationRecord
   has_many :tenant_model_grants, dependent: :restrict_with_exception
   has_many :tenants, through: :tenant_model_grants
   has_many :model_policies, dependent: :restrict_with_exception
+  has_many :eval_runs, dependent: :restrict_with_exception
+
+  class EvalRequired < StandardError; end
 
   validates :key, presence: true, uniqueness: true, format: { with: /\A[a-z0-9][a-z0-9.\-]{1,62}\z/ }
   validates :display_name, :provider, :version, :data_region, presence: true
@@ -32,6 +35,17 @@ class LlmModel < ApplicationRecord
   end
 
   def routable? = ROUTABLE.include?(status)
+
+  # Último eval aprovado para a configuração ATUAL do modelo (preço/adapter/nível).
+  def passing_eval = eval_runs.where(passed: true, fingerprint:).order(created_at: :desc, id: :desc).first
+
+  # Porta de entrada (SDD §14.4): só ativa com eval aprovado para esta exata configuração.
+  def activate!
+    raise EvalRequired, "Rode os evals e passe na nota mínima antes de ativar #{key}." unless passing_eval
+    update!(status: "active")
+  end
+
+  def deprecate! = update!(status: "deprecated")
 
   def as_api_json
     { id:, key:, display_name:, provider:, version:, tier:, adapter:, status:, data_region:, context_window:,
