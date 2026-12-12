@@ -80,3 +80,30 @@
 - **Entregue:** `make test` (suíte completa, já existia, agora com a descrição explícita), `make e2e` e `make test-all` (suíte + e2e + evals + lint).
 - **E2E de verdade:** `script/e2e.sh` roda as CLIs e a API contra o servidor de pé. Diferente do `spec/fluxo`, que chama o app em memória, aqui passam rede, Puma e banco de desenvolvimento. São 17 checagens com código de saída e texto esperado. Prova inversa: com o isolamento quebrado no controller, o e2e falha ("Vértice não lê pedido da Acme") e o `make` sai com erro.
 - **Erro meu pego no teste:** o `make help` filtrava alvos só com letras e hífen, e o `e2e` (tem dígito) sumia da lista.
+
+### 11/12/2026 — v1.1: administração completa (catálogo, políticas, painel, backoffice)
+- **Pedido do Matheo:** implementar tudo o que discutimos para a administração (catálogo de modelos, políticas por cliente/equipe/usuário, evals como porta, API de admin, painel do cliente, backoffice), com testes e segurança.
+- **Como trabalhamos:**
+  - Spec primeiro (SDD §14, commit `bbd8d7c`).
+  - Depois um commit por passo, cada um com specs e prova inversa: catálogo → políticas → evals como porta → API de admin → operadores com MFA → API do backoffice e acesso assistido → telas → e2e e docs.
+- **Decisões minhas, registradas no SDD/ARQUITETURA:**
+  - negar por padrão;
+  - "o cliente só restringe";
+  - status do modelo nunca por PATCH;
+  - MFA próprio por TOTP em vez de SSO (sem gem; testado com os vetores oficiais da RFC 6238);
+  - telas sem framework e servidas pelo Gateway;
+  - acesso assistido só de leitura e visível na auditoria do cliente.
+- **Erros que os testes pegaram (meus, não do código de produção):**
+  - Duas vezes o `let` preguiçoso do RSpec criou o tenant **depois** do modelo de teste, e a fábrica concedeu o modelo novo também. O primeiro caso mostrou um problema real de regra: conceder "tudo que é roteável" entregava modelos piloto a todo tenant novo. Corrigido para conceder só `active` (SDD §15).
+  - O inicializador de criptografia consultava `ActiveRecord::Encryption.config.primary_key`, que **lança erro** quando a chave falta, em vez de devolver vazio. O `db:migrate` quebrou, e troquei para checar as credentials.
+  - O Brakeman apontou `role` em atribuição em massa. Era intencional e validado, mas deixei a atribuição explícita.
+  - Um parêntese faltando no JS do painel passou nos specs e só apareceu no navegador ("Carregando…" para sempre). Agora o spec das telas roda `node --check` em todo JS.
+  - Também no navegador apareceu um "null" solto: o helper de montagem não filtrava filhos nulos.
+  - No script de e2e, `#{1}` dentro do bash virou comentário Ruby; era `$1`.
+  - O e2e rodado duas vezes no mesmo minuto bateu no limite de login (5/min): era a proteção funcionando. Ficou documentado no script.
+  - Um commit saiu com infração do rubocop (linha em branco no seed). Como ainda não tinha sido enviado, corrigi com `--amend`.
+- **Verificação:**
+  - suíte completa verde;
+  - provas inversas de cada regra crítica (isolamento, papel, plano, políticas, porta de evals, MFA, reuso de código, expiração de sessão, support sem escrita, acesso assistido só leitura, CSP e `innerHTML`);
+  - e2e contra o servidor no Docker;
+  - fluxo completo nas telas pelo navegador: login MFA, evals + ativação, concessão, acesso assistido e painel só leitura.

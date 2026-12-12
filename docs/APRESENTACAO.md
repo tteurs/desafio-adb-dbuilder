@@ -79,7 +79,7 @@ Fazer só: abertura (1 min) → demo passos 1, 3 e 5 (4 min) → "o que os teste
 
 | | |
 |---|---|
-| Testes | 99 specs (unitários + regra de negócio + CLIs ponta a ponta + teste de fluxo do enunciado) |
+| Testes | 205 specs (v1.1) (unitários + regra de negócio + CLIs ponta a ponta + teste de fluxo do enunciado) |
 | Evals | 14 casos, 14 passando (100%), mínimo 100%, gate na suíte |
 | Evolução dos evals | 66,7 → 75,0 → 83,3 → 91,7 → 92,3 → 100% |
 | Commits | ~25, um por passo |

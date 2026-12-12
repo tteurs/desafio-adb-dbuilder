@@ -382,6 +382,8 @@ O e2e (`script/e2e.sh`) ganha o fluxo de administração ponta a ponta.
 | Data | Mudança | Motivo |
 |---|---|---|
 | 10/12/2026 | Versão inicial | — |
+| 11/12/2026 | **v1.1, §14 administração:** catálogo de modelos e concessões (negar por padrão), políticas por equipe/usuário, evals como porta de ativação, API de admin do tenant, backoffice com MFA (TOTP) e perfis, acesso assistido somente leitura, telas `/painel` e `/backoffice` | Pedido do Matheo após discutir as melhorias futuras. Spec escrita antes do código (commit `bbd8d7c`). |
+| 11/12/2026 | §14.3: modelo `testing` concedido a um tenant é roteável (piloto); fábrica e seed concedem só `active` | Achado ao testar: conceder "tudo que é roteável" entregava o piloto a todo tenant novo. |
 | 10/12/2026 | Filtro de auditoria por ação chama `action_name`, não `action` | `params[:action]` é reservado pelo Rails (nome da action do controller). |
 | 10/12/2026 | Todos os valores em USD saem com 6 casas (inclusive orçamento) | Com orçamentos pequenos (Acme: US$ 0,05) 2 casas escondiam o consumo. |
 | 10/12/2026 | Prompt precisa ser UTF-8 válido (senão 422) | O teste manual pegou texto em ASCII-8BIT quebrando a normalização de acentos do roteador. |

@@ -1,6 +1,6 @@
 # Órbita: Gateway, Office e Dev
 
-**Versão 1.0** (tag `v1.0`) · Rails 8.1 API-only · Ruby 4.0.10 · PostgreSQL 16 · 99 specs · e2e com 17 checagens · evals 14/14 = 100%
+**Versão 1.1** (administração: catálogo, políticas, painel e backoffice; a 1.0 é a tag `v1.0`) · Rails 8.1 API-only · Ruby 4.0.10 · PostgreSQL 16 · 205 specs · e2e com 37 checagens · evals 14/14 = 100%
 
 Desafio técnico de Tech Lead (ADB Builder). Uma fatia funcional do **Órbita Gateway**, a camada única de acesso a modelos de IA com governança, e dois protótipos sobre ela: **Office** (resumir com ações e prazos) e **Dev** (revisar o diff antes do PR).
 
@@ -19,6 +19,7 @@ O Gateway:
 - [Testes e evals](#testes-e-evals)
 - [Rodar o Gateway e as CLIs](#rodar-o-gateway-e-as-clis)
 - [API](#api)
+- [Administração: painel do cliente e backoffice](#administração-painel-do-cliente-e-backoffice)
 - [Como o Gateway decide](#como-o-gateway-decide)
 - [Configuração](#configuração)
 - [Estrutura](#estrutura)
@@ -53,7 +54,7 @@ Constrói a imagem, sobe Postgres + Gateway em `http://localhost:3100`, prepara 
 | `make restart` | `stop` + `start` |
 | `make recreate` | Apaga **tudo** (containers, banco, gems), reconstrói e sobe do zero com o seed |
 | `make test` | **Suíte completa** RSpec (unitários, regras de negócio, fluxo do desafio, gate de evals) no banco de teste |
-| `make e2e` | **End-to-end**: fluxo do desafio (`spec/fluxo`) + `script/e2e.sh`, que roda as CLIs e a API **contra o servidor de pé**, por HTTP de verdade (17 checagens; refaz o seed) |
+| `make e2e` | **End-to-end**: fluxo do desafio (`spec/fluxo`) + `script/e2e.sh`, que roda as CLIs e a API **contra o servidor de pé**, por HTTP de verdade (37 checagens, incluindo administração e backoffice; refaz o seed) |
 | `make test-all` | Tudo: `test` + `e2e` + `evals` + `lint`. Sai com erro se qualquer parte falhar |
 | `make evals` | Evals com a nota (mínimo 100%) |
 | `make demo` | Demo da apresentação (`DEMO_FAST=1` sem pausas) |
@@ -93,7 +94,7 @@ Tokens legíveis **só para demo local**: no banco fica apenas o SHA-256 deles. 
 bundle exec rspec
 ```
 
-99 specs: unitários (models, serviços, evals, clientes), de regra de negócio (isolamento entre tenants, roteamento, orçamento com aviso/bloqueio, concorrência, auditoria, PII, CLIs ponta a ponta) e, em `spec/fluxo/`, o **teste de fluxo do desafio**. Ele percorre a Parte 1 e a Parte 2 do enunciado num cenário único com dois clientes e confere a lista de entregáveis, incluindo que a spec foi escrita antes do código. A suíte também roda os evals como gate: se **um único** caso de eval falhar, ela quebra (mínimo 100%).
+205 specs: unitários (models, serviços, TOTP com os vetores da RFC 6238, evals, clientes), de regra de negócio (isolamento entre tenants, roteamento, orçamento com aviso/bloqueio, concorrência, auditoria, PII, CLIs ponta a ponta, catálogo e plano, políticas, evals como porta, API de admin, login MFA, perfis do backoffice, acesso assistido), de segurança das telas e, em `spec/fluxo/`, o **teste de fluxo do desafio**. Ele percorre a Parte 1 e a Parte 2 do enunciado num cenário único com dois clientes e confere a lista de entregáveis, incluindo que a spec foi escrita antes do código. A suíte também roda os evals como gate: se **um único** caso de eval falhar, ela quebra (mínimo 100%).
 
 ```bash
 bin/rails evals:run
@@ -150,6 +151,47 @@ curl -s -X POST http://localhost:3100/v1/requests \
 curl -s "http://localhost:3100/v1/audit_logs?per_page=5" -H "Authorization: Bearer vertice-ana-token"
 ```
 
+## Administração: painel do cliente e backoffice
+
+Desde a versão 1.1 (especificação no [SDD §14](docs/SDD.md)). Com o ambiente de pé:
+
+| Tela | Endereço | Quem entra | Credencial de demo |
+|---|---|---|---|
+| **Painel da empresa** | http://localhost:3100/painel/index.html | Admin do tenant (ou operador em acesso assistido) | `vertice-ana-token` ou `acme-diego-token` |
+| **Backoffice da plataforma** | http://localhost:3100/backoffice/index.html | Operadores da plataforma: `ops` (altera) e `support` (só lê) | Chave `opk-demo-olivia` (ops) ou `opk-demo-sergio` (support) + código MFA |
+
+Código MFA de demo: `make otp` (ou `bin/rails platform:otp SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP`). Em uso real, o operador é criado com `bin/rails platform:operator NAME=... EMAIL=... ROLE=ops`, que gera chave e segredo aleatórios e os mostra **uma vez**. O segredo vai para um app autenticador.
+
+**Regras principais:**
+- **Plano e restrições:** a plataforma **concede** modelos ao tenant (o plano), e o admin do tenant só **restringe**, por equipe ou pessoa (`allow`/`deny`; a regra da pessoa vence a da equipe). Tenant sem concessão não usa modelo nenhum: `403 no_model_allowed`.
+- **Roteamento:** o roteador escolhe o nível pela complexidade e, dentro dele, o modelo **permitido** mais barato. Sem modelo permitido no nível, usa o outro e registra `policy_fallback`.
+- **Evals como porta:** modelo novo entra `testing`. Só vira `active` com eval aprovado para a configuração atual, e mudar preço, adapter ou nível o devolve a `testing`. `testing` concedido a um tenant funciona como piloto.
+- **Backoffice:**
+  - login com chave + código MFA (TOTP);
+  - sessão de 30 min;
+  - código não reutilizável;
+  - 5 tentativas por minuto;
+  - toda ação na auditoria da plataforma.
+- **Acesso assistido:** o operador vê o tenant como admin, **só leitura**, por 1 a 30 min e com motivo obrigatório. O cliente vê esse acesso na própria auditoria.
+- **Segurança das telas:**
+  - HTML + JS sem framework, consumindo só a API;
+  - CSP sem script inline;
+  - dados escritos só como texto;
+  - token em `sessionStorage`, nunca na URL.
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `GET /v1/models` | qualquer usuário | Modelos que eu posso usar agora |
+| `GET/POST /v1/admin/teams`, `PATCH /v1/admin/teams/:id` | admin | Equipes e orçamento |
+| `GET/POST /v1/admin/users`, `PATCH /v1/admin/users/:id`, `POST .../rotate_token` | admin | Usuários: token mostrado uma vez, papel, equipe, desativação |
+| `GET /v1/admin/models`, `GET/POST/DELETE /v1/admin/model_policies` | admin | Plano e restrições |
+| `POST /platform/v1/sessions`, `GET/DELETE /platform/v1/session` | operador | Login com MFA e logout |
+| `GET /platform/v1/overview` | operador | Custo do mês por cliente e modelo, alertas de orçamento |
+| `GET/POST/PATCH /platform/v1/llm_models`, `POST .../eval_runs`, `.../activate`, `.../deprecate` | leitura: todos; escrita: ops | Catálogo de modelos |
+| `GET/POST /platform/v1/tenants`, `PUT/DELETE .../tenants/:id/grants/:model_id` | leitura: todos; escrita: ops | Clientes e plano |
+| `POST /platform/v1/tenants/:id/impersonations`, `DELETE /platform/v1/impersonations/:id` | operador | Acesso assistido |
+| `GET /platform/v1/audit_logs` | operador | Auditoria da plataforma |
+
 ## Como o Gateway decide
 
 Cada `POST /v1/requests` passa, nesta ordem, por:
@@ -196,7 +238,9 @@ Nenhum segredo real é necessário para rodar localmente. O `config/master.key` 
 ```
 app/models/        Tenant, Team, User, AiRequest, AuditLog (append-only), Current
 app/services/      PiiMasker, Router, BudgetStatus, ProcessAiRequest, LlmAdapters (modelos simulados)
-app/controllers/v1 requests, budget, audit_logs
+app/controllers/v1 requests, budget, audit_logs, models; v1/admin (administração do tenant)
+app/controllers/platform/v1  backoffice: sessões MFA, overview, catálogo, clientes, concessões, acesso assistido
+public/painel, public/backoffice, public/ui   telas (HTML + JS, só consomem a API)
 app/services/llm_adapters/ orbita_lite, orbita_pro (preço e resposta simulada)
 lib/evals/         runner, verificações e relatório dos evals
 evals/cases.yml    casos de eval
@@ -227,7 +271,7 @@ Dockerfile, docker-compose.yml, Makefile   ambiente de desenvolvimento
 Entrega parcial aceita pelo enunciado; tudo abaixo é escolha de escopo, registrada no SDD e na arquitetura:
 
 - **Modelos reais:** os modelos são simulados e determinísticos, para testes e evals reprodutíveis e sem custo. Trocar é escrever um adapter (`LlmAdapters`).
-- **SSO, painel admin, faturamento, API de gestão de tenants:** fora do núcleo pedido; estão no roadmap (Fase 1 e 3).
+- **SSO e faturamento:** fora do núcleo pedido; estão no roadmap. O painel admin, o backoffice e a gestão de tenants entraram na v1.1, com MFA próprio (TOTP) no lugar do SSO.
 - **Row-Level Security, trigger de imutabilidade da auditoria, reserva de custo:** reforços do plano 1→20 clientes (ARQUITETURA §6).
 - **Interface gráfica:** os protótipos são CLIs, como o enunciado permite; o fluxo está nos diagramas.
 
@@ -235,14 +279,16 @@ Entrega parcial aceita pelo enunciado; tudo abaixo é escolha de escopo, registr
 
 > Seção em aberto: os itens entram aqui à medida que forem discutidos e decididos.
 >
-> Princípio dos itens de administração: a **regra fica no Gateway** (API de administração) e as telas apenas a consomem. Nenhuma tela acessa o banco direto, para não contornar isolamento e auditoria. Ordem sugerida: catálogo + políticas → API de administração → painel do cliente → backoffice da plataforma. Tecnologia sugerida para as telas: app Rails separado com Hotwire (ou React, conforme a equipe).
+> Princípio dos itens de administração: a **regra fica no Gateway** (API de administração) e as telas apenas a consomem. Nenhuma tela acessa o banco direto, para não contornar isolamento e auditoria. Os seis primeiros itens foram entregues na v1.1, nessa ordem. As telas são HTML + JS sem framework, servidas pelo próprio Gateway; separá-las num app Rails com Hotwire (ou React) faz sentido quando crescerem.
 
 | Melhoria | Motivo | Prioridade | Status |
 |---|---|---|---|
-| **Catálogo de modelos e variantes** no banco: fornecedor, versão, preço, contexto, região dos dados, situação (ativo / em teste / desativado). Adapters leem o preço do catálogo. | Modelos e preços estão fixos no código; trocar ou desativar versão exige deploy. | Alta (com o 1º modelo real) | Proposta |
-| **Políticas de acesso a modelos** por tenant, com ajuste por equipe e usuário (o mais específico vale), modelo padrão por tarefa. O roteador escolhe só entre os permitidos; sem modelo permitido → erro claro. Mudanças auditadas. | Contrato e LGPD (fornecedor/região por cliente), custo por plano, lançamento gradual de versões. | Alta (com o 1º modelo real) | Proposta |
-| **Evals como porta de entrada:** modelo novo só fica ativo no catálogo se passar nos evals. | Reaproveita o harness atual; impede ativar modelo que piora a qualidade. | Média | Proposta |
-| **API de administração** no Gateway (`/admin/v1`) com a regra "o cliente restringe, nunca amplia além do plano". | A regra fica num lugar só, valendo para tela, CLI e automação; testável com os request specs de isolamento. | Alta (pré-requisito do backoffice) | Proposta |
-| **Painel do cliente** (admin do tenant): equipes, usuários, orçamentos, modelos liberados dentro do plano, auditoria e consumo. Só os dados do próprio tenant. | É o que o cliente usa no dia a dia e o que vende; hoje a administração é por seed e console. | Média | Proposta |
-| **Backoffice da plataforma** (equipe da ADB): catálogo, tenants e planos, custo e uso de todos os clientes, alertas. Login separado com SSO e MFA, perfis de acesso (suporte só lê, operação altera), auditoria de toda ação, "entrar como o cliente" só explícito, com prazo e registrado. | Visão de todos os clientes num lugar só; é o ponto mais sensível, por isso o desenho de segurança vem junto. | Média (começa como console Rails auditado) | Proposta |
+| **Catálogo de modelos e variantes** no banco: fornecedor, versão, preço, contexto, região dos dados, situação (ativo / em teste / desativado). Adapters leem o preço do catálogo. | Modelos e preços estavam fixos no código; trocar ou desativar versão exigia deploy. | Alta | **Entregue (v1.1)** |
+| **Políticas de acesso a modelos** por tenant, com ajuste por equipe e usuário (o mais específico vale). O roteador escolhe só entre os permitidos; sem modelo permitido → erro claro. Mudanças auditadas. | Contrato e LGPD (fornecedor/região por cliente), custo por plano, lançamento gradual de versões. | Alta | **Entregue (v1.1)**; modelo padrão por tarefa ficou de fora (o roteador escolhe o mais barato do nível) |
+| **Evals como porta de entrada:** modelo novo só fica ativo no catálogo se passar nos evals. | Reaproveita o harness atual; impede ativar modelo que piora a qualidade. | Média | **Entregue (v1.1)** |
+| **API de administração** no Gateway (`/v1/admin` e `/platform/v1`) com a regra "o cliente restringe, nunca amplia além do plano". | A regra fica num lugar só, valendo para tela, CLI e automação; testável com os request specs de isolamento. | Alta | **Entregue (v1.1)** |
+| **Painel do cliente** (admin do tenant): equipes, usuários, orçamentos, modelos liberados dentro do plano, auditoria e consumo. Só os dados do próprio tenant. | É o que o cliente usa no dia a dia e o que vende; antes a administração era por seed e console. | Média | **Entregue (v1.1)**: `/painel` |
+| **Backoffice da plataforma** (equipe da ADB): catálogo, tenants e planos, custo e uso de todos os clientes, alertas. Login separado com MFA, perfis de acesso (suporte só lê, operação altera), auditoria de toda ação, "entrar como o cliente" só explícito, com prazo e registrado. | Visão de todos os clientes num lugar só; é o ponto mais sensível, por isso o desenho de segurança vem junto. | Média | **Entregue (v1.1)**: `/backoffice`, MFA por TOTP |
+| **SSO para operadores e admins** (OIDC/SAML com o provedor do cliente e da ADB) | O MFA próprio resolve o MVA, mas empresa grande exige SSO e desligamento centralizado. | Média | Proposta |
+| **Alertas ativos** (e-mail/Slack) quando equipe entra em aviso ou bloqueio | Hoje o alerta só aparece no backoffice. | Média | Proposta |
 | _(próximos itens a definir)_ | | | |

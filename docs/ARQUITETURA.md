@@ -72,9 +72,10 @@ flowchart TB
 
 | Componente | Estado |
 |---|---|
-| Gateway: multi-tenant, PII, roteador, orçamento, auditoria, adapters simulados | **Funcional**, 99 testes + 14 evals (100%) |
-| Identidade | Token por usuário (digest SHA-256), papéis member/admin. Sem SSO. |
-| Clientes | Tenants/equipes no banco, via seed. Sem API de gestão nem faturamento. |
+| Gateway: multi-tenant, PII, roteador, orçamento, auditoria, adapters simulados | **Funcional**, com testes e evals (100%) |
+| Catálogo e plano (v1.1) | Modelos no banco (preço, nível, região, status), concessão por tenant, políticas por equipe/usuário, evals como porta de ativação. |
+| Identidade | Token por usuário (digest SHA-256), papéis member/admin, desativação e troca de token. Operadores da plataforma com MFA (TOTP) e perfis `support`/`ops`. Sem SSO. |
+| Clientes | API de admin do tenant (`/v1/admin`) e backoffice (`/platform/v1`): criar cliente, plano, acesso assistido. Telas `/painel` e `/backoffice`. Sem faturamento. |
 | Observabilidade | Só auditoria + logs padrão do Rails. |
 | Avaliação de qualidade | Harness de evals + gate no RSpec. |
 | Office / Dev | CLIs de protótipo (ver [PROTOTIPOS](PROTOTIPOS.md)). |
@@ -93,6 +94,10 @@ flowchart TB
 | **Auditoria sem conteúdo**, conteúdo mascarado em outra tabela | Trilha pode ter retenção longa e acesso amplo sem expor dado | Investigar um incidente exige cruzar duas tabelas com permissões diferentes. |
 | **PII por regex + dígito verificador** | Rápido, determinístico, sem falso positivo em número qualquer | Não pega nome, endereço, telefone. Sem desmascarar a resposta. |
 | **Modelos simulados determinísticos** | Testes e evals rápidos, sem custo, reproduzíveis | Evals medem o pipeline, não a inteligência do modelo. |
+| **Plano por concessão + "o cliente só restringe"** (v1.1) | Regra simples de explicar e de testar; o cliente nunca amplia o próprio custo nem o risco contratual | Sem plano como entidade (preço, limites): a concessão faz o papel do plano. Vira tabela quando houver faturamento. |
+| **MFA próprio (TOTP, RFC 6238) em vez de SSO** para operadores (v1.1) | Segundo fator já, sem dependência externa; código não reutilizável, sessão de 30 min, limite de tentativas | Desligamento não é centralizado e não há SCIM. SSO segue no §6. |
+| **Telas HTML + JS sem framework servidas pelo Gateway** (v1.1) | Zero build, CSP estrita, e a tela não tem regra: só consome a API (as mesmas regras valem para CLI e automação) | Não escala para telas grandes; aí vira app separado (Hotwire ou React). |
+| **Acesso assistido somente leitura e registrado no log do cliente** (v1.1) | Suporte consegue ajudar sem pedir token ao cliente, e o cliente vê quem entrou e por quê | Suporte não consegue corrigir dado pelo cliente; isso fica com o admin do cliente. |
 
 ## 5. O que deixei simples de propósito (MVA)
 

@@ -53,7 +53,7 @@ Fica de fora: agentes autônomos (só revisão e explicação), clientes externo
 Entra:
 - **Isolamento reforçado**: Row-Level Security no Postgres; teste de isolamento como gate de deploy.
 - Onboarding self-service: tenant, equipes, orçamentos, convites (SCIM para clientes com IdP).
-- **Painel do admin do cliente**: uso, custo, auditoria, ajuste de orçamento.
+- **Painel do admin do cliente**: uso, custo, auditoria, ajuste de orçamento. *Adiantado: a primeira versão (painel, backoffice, catálogo e plano por cliente) já está na v1.1.*
 - Faturamento por tenant (repasse de custo de modelo + margem), fuso e ciclo por tenant.
 - Auditoria com trigger de imutabilidade + exportação para SIEM.
 - Documentação de segurança e LGPD para o comercial (DPA, retenção, sub-processadores).
