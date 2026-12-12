@@ -1,6 +1,10 @@
 # Trilha de auditoria append-only: só metadados, nunca conteúdo de prompt/resposta.
 class AuditLog < ApplicationRecord
-  ACTIONS = %w[request.completed request.blocked budget.warning].freeze
+  ACTIONS = %w[
+    request.completed request.blocked budget.warning
+    admin.team.created admin.team.updated admin.user.created admin.user.updated admin.user.token_rotated
+    admin.policy.created admin.policy.deleted
+  ].freeze
 
   belongs_to :tenant
   belongs_to :team
