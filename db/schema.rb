@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -74,6 +74,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
     t.index ["tier", "status"], name: "index_llm_models_on_tier_and_status"
   end
 
+  create_table "model_policies", force: :cascade do |t|
+    t.bigint "tenant_id", null: false
+    t.bigint "llm_model_id", null: false
+    t.bigint "team_id"
+    t.bigint "user_id"
+    t.string "effect", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["llm_model_id", "team_id"], name: "index_model_policies_unique_team", unique: true, where: "(team_id IS NOT NULL)"
+    t.index ["llm_model_id", "user_id"], name: "index_model_policies_unique_user", unique: true, where: "(user_id IS NOT NULL)"
+    t.index ["llm_model_id"], name: "index_model_policies_on_llm_model_id"
+    t.index ["team_id"], name: "index_model_policies_on_team_id"
+    t.index ["tenant_id"], name: "index_model_policies_on_tenant_id"
+    t.index ["user_id"], name: "index_model_policies_on_user_id"
+    t.check_constraint "(team_id IS NULL) <> (user_id IS NULL)", name: "model_policies_one_scope"
+    t.check_constraint "effect::text = ANY (ARRAY['allow'::character varying, 'deny'::character varying]::text[])", name: "model_policies_effect"
+  end
+
   create_table "teams", force: :cascade do |t|
     t.bigint "tenant_id", null: false
     t.string "name", null: false
@@ -124,6 +142,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
   add_foreign_key "audit_logs", "teams"
   add_foreign_key "audit_logs", "tenants"
   add_foreign_key "audit_logs", "users", column: "actor_id"
+  add_foreign_key "model_policies", "llm_models"
+  add_foreign_key "model_policies", "teams"
+  add_foreign_key "model_policies", "tenants"
+  add_foreign_key "model_policies", "users"
   add_foreign_key "teams", "tenants"
   add_foreign_key "tenant_model_grants", "llm_models"
   add_foreign_key "tenant_model_grants", "tenants"

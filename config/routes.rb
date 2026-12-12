@@ -5,5 +5,6 @@ Rails.application.routes.draw do
     resources :requests, only: %i[create show]
     resource :budget, only: :show
     resources :audit_logs, only: :index
+    resources :models, only: :index
   end
 end

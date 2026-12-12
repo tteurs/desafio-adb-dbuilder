@@ -4,7 +4,7 @@ require "rails_helper"
 RSpec.describe "Concorrência no orçamento", type: :request do
   self.use_transactional_tests = false
 
-  after { [ AuditLog, AiRequest, User, Team, TenantModelGrant, Tenant ].each(&:delete_all) }
+  after { [ AuditLog, AiRequest, ModelPolicy, User, Team, TenantModelGrant, Tenant ].each(&:delete_all) }
 
   it "dois pedidos simultâneos com saldo para um só: só um passa" do
     tenant = create_tenant
