@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_120400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_120500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -40,16 +40,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120400) do
 
   create_table "audit_logs", force: :cascade do |t|
     t.bigint "tenant_id", null: false
-    t.bigint "actor_id", null: false
-    t.bigint "team_id", null: false
+    t.bigint "actor_id"
+    t.bigint "team_id"
     t.bigint "ai_request_id"
     t.string "action", null: false
     t.string "model"
     t.decimal "cost_usd", precision: 12, scale: 6, default: "0.0", null: false
     t.jsonb "metadata", default: {}, null: false
     t.datetime "occurred_at", null: false
+    t.bigint "operator_id"
     t.index ["actor_id"], name: "index_audit_logs_on_actor_id"
     t.index ["ai_request_id"], name: "index_audit_logs_on_ai_request_id"
+    t.index ["operator_id"], name: "index_audit_logs_on_operator_id"
     t.index ["team_id", "action", "occurred_at"], name: "index_audit_logs_on_team_id_and_action_and_occurred_at"
     t.index ["team_id"], name: "index_audit_logs_on_team_id"
     t.index ["tenant_id", "occurred_at"], name: "index_audit_logs_on_tenant_id_and_occurred_at"
@@ -67,6 +69,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120400) do
     t.datetime "created_at", null: false
     t.index ["llm_model_id", "created_at"], name: "index_eval_runs_on_llm_model_id_and_created_at"
     t.index ["llm_model_id"], name: "index_eval_runs_on_llm_model_id"
+  end
+
+  create_table "impersonations", force: :cascade do |t|
+    t.bigint "operator_id", null: false
+    t.bigint "tenant_id", null: false
+    t.string "token_digest", null: false
+    t.string "reason", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.index ["operator_id"], name: "index_impersonations_on_operator_id"
+    t.index ["tenant_id"], name: "index_impersonations_on_tenant_id"
+    t.index ["token_digest"], name: "index_impersonations_on_token_digest", unique: true
   end
 
   create_table "llm_models", force: :cascade do |t|
@@ -188,11 +203,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120400) do
   add_foreign_key "ai_requests", "tenants"
   add_foreign_key "ai_requests", "users"
   add_foreign_key "audit_logs", "ai_requests"
+  add_foreign_key "audit_logs", "operators"
   add_foreign_key "audit_logs", "teams"
   add_foreign_key "audit_logs", "tenants"
   add_foreign_key "audit_logs", "users", column: "actor_id"
   add_foreign_key "eval_runs", "llm_models"
   add_foreign_key "eval_runs", "operators"
+  add_foreign_key "impersonations", "operators"
+  add_foreign_key "impersonations", "tenants"
   add_foreign_key "model_policies", "llm_models"
   add_foreign_key "model_policies", "teams"
   add_foreign_key "model_policies", "tenants"

@@ -1,5 +1,7 @@
 module V1
   class RequestsController < ApplicationController
+    before_action :require_user!, only: :create
+
     def create
       result = ProcessAiRequest.call(user: Current.user, prompt: params[:prompt],
                                      client: params[:client], task_type: params[:task_type])
@@ -16,7 +18,7 @@ module V1
 
     def show
       scope = Current.tenant.ai_requests
-      scope = scope.where(user: Current.user) unless Current.user.admin?
+      scope = scope.where(user: Current.user) unless admin_view?
       render json: AiRequestPresenter.call(scope.find(params[:id]))
     end
   end

@@ -11,7 +11,7 @@ module V1
       private
 
       def require_admin!
-        render_error(:forbidden, "forbidden", "Só o admin da empresa acessa a administração.") unless Current.user.admin?
+        render_error(:forbidden, "forbidden", "Só o admin da empresa acessa a administração.") unless admin_view?
       end
 
       # Ações administrativas entram na mesma trilha do tenant, sem segredos (SDD §14.1).

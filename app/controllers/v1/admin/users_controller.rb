@@ -8,7 +8,8 @@ module V1
       # O token aparece só nesta resposta; no banco fica o SHA-256 (SDD §14.1).
       def create
         token = User.generate_token
-        user = Current.tenant.users.new(params.permit(:name, :email, :role))
+        user = Current.tenant.users.new(params.permit(:name, :email))
+        assign_role(user)
         user.team = team_param if params.key?(:team_id)
         user.api_token = token
         user.save!
@@ -18,7 +19,8 @@ module V1
 
       def update
         user = Current.tenant.users.find(params[:id])
-        user.assign_attributes(params.permit(:name, :role))
+        user.assign_attributes(params.permit(:name))
+        assign_role(user)
         user.team = team_param if params.key?(:team_id)
         user.disabled_at = (ActiveModel::Type::Boolean.new.cast(params[:disabled]) ? Time.current : nil) if params.key?(:disabled)
         return if guard_self_and_last_admin(user)
@@ -37,6 +39,11 @@ module V1
       end
 
       private
+
+      # Papel definido de forma explícita: só o admin chega aqui, e User valida member/admin.
+      def assign_role(user)
+        user.role = params[:role].to_s if params.key?(:role)
+      end
 
       # Equipe sempre buscada dentro do tenant: id de outro tenant vira 404.
       def team_param = Current.tenant.teams.find(params[:team_id])

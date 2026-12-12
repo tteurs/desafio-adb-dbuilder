@@ -5,6 +5,20 @@ Rails.application.routes.draw do
     namespace :v1 do
       resources :sessions, only: :create
       resource :session, only: %i[show destroy]
+      resource :overview, only: :show, controller: :overview
+      resources :llm_models, only: %i[index show create update] do
+        member do
+          post :eval_runs
+          post :activate
+          post :deprecate
+        end
+      end
+      resources :tenants, only: %i[index show create] do
+        resources :grants, only: %i[update destroy]
+        resources :impersonations, only: :create
+      end
+      resources :impersonations, only: :destroy
+      resources :audit_logs, only: :index
     end
   end
 
