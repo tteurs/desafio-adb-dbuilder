@@ -24,7 +24,9 @@ services:
       DB_PASSWORD: orbita
       ORBITA_URL: http://localhost:3000   # CLIs e script/demo.sh rodando DENTRO do container
     ports:
-      - "${ORBITA_PORT:-3100}:3000"        # do host: http://localhost:3100
+      # Só na própria máquina (127.0.0.1): os tokens e o segredo MFA de demo são públicos no README;
+      # em 0.0.0.0, qualquer um na mesma rede (Wi-Fi da call, por exemplo) entraria no backoffice.
+      - "127.0.0.1:${ORBITA_PORT:-3100}:3000"   # do host: http://localhost:3100
     volumes:
       - .:/app                             # código ao vivo (sem rebuild a cada mudança)
       - bundle:/usr/local/bundle           # gems persistem entre recriações do container
