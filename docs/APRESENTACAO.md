@@ -8,6 +8,7 @@ A ordem segue a prioridade do enunciado: **Gateway → arquitetura → protótip
 
 - [ ] `bin/rails server -p 3100` rodando há pelo menos 1 minuto (primeiro request é mais lento).
 - [ ] `DEMO_FAST=1 script/demo.sh` rodado uma vez para aquecer; depois `script/demo.sh` fica pronto para a call (ele refaz o seed sozinho).
+- [ ] Para o passo 7: `make start` (porta 3100) e `make otp` à mão para o código MFA dos operadores de demo.
 - [ ] Terminal com fonte grande (≥ 18 pt), tema claro, janela larga (a saída do `revisar` tem linhas longas).
 - [ ] Abas abertas no editor/GitHub-preview: `docs/SDD.md` §7 (diagrama do fluxo), `docs/ARQUITETURA.md` §1 e §6, `docs/ROADMAP.md`, `git log --oneline`.
 - [ ] **Plano B** se a demo falhar: `docs/PROTOTIPOS.md` tem as saídas reais de todos os comandos.
@@ -30,6 +31,7 @@ A ordem segue a prioridade do enunciado: **Gateway → arquitetura → protótip
 | 4. Auditoria | Eventos com ator, ação, modelo, custo, sem conteúdo | "A trilha não tem prompt nem resposta: pode ter retenção longa e acesso amplo sem expor dado." |
 | 5. Isolamento | Admin da Vértice lê pedido da Acme → **404** | "404 e não 403: nem confirma que o recurso existe. O tenant vem do token, nunca do corpo." |
 | 6. Evals | 14/14 = 100%, mínimo 100% | "Chegar aos 100% sem trapacear teve uma história. Volto nela." |
+| 7. Backoffice (v1.1, ~1 min, se o tempo deixar) | `/backoffice/index.html`: login com chave + MFA (`make otp`), evals de `orbita-pro-2` → ativar → conceder à Vértice; painel do cliente mostra o modelo no plano | "Modelo novo só entra se passar nos evals; o cliente só restringe, nunca amplia o plano. E o acesso do suporte é só leitura e aparece na auditoria do próprio cliente." |
 
 ### 7:30–10:30 · O Gateway por dentro
 
@@ -67,7 +69,7 @@ Tudo aqui já foi feito neste repositório, então é prática e não promessa:
 
 ### 18:30–20:00 · Fechamento
 
-- O que ficou de fora e por quê (README, última seção): modelos reais, SSO, painel admin, RLS, docker compose.
+- O que ficou de fora e por quê (README, última seção): modelos reais, SSO, RLS, faturamento. Painel do cliente, backoffice e Docker entraram depois (v1.1 e `make`).
 - Uma frase final: *"Eu priorizei o que não pode errar num produto multi-tenant: isolamento, custo e dado, e deixei simples todo o resto, com o sinal de quando reforçar."*
 - Abrir para perguntas.
 
