@@ -62,7 +62,7 @@
   3. **Bug nos testes que eu (IA) escrevi no Bloco 1:** `let(:json)` memoriza a primeira resposta. Em exemplos com várias requisições, as checagens seguintes comparavam a resposta antiga; o filtro por período da auditoria, por exemplo, não era testado de verdade. Ao trocar por um método, a suíte continuou verde, então o código estava certo e o teste é que não provava. Achei ao escrever o teste de fluxo, que caiu no mesmo erro.
   4. Documentos com números e versões desatualizados (SDD, README, arquitetura).
 - **Teste de fluxo (`spec/fluxo/desafio_spec.rb`):** cenário único com dois clientes, pela API e pelas duas CLIs, com um bloco por requisito do enunciado. Varre o banco inteiro atrás do CPF e do e-mail originais. Prova inversa feita três vezes: quebrando o isolamento, a máscara e o custo na auditoria, o teste falha.
-- **Checklist dos entregáveis (`spec/fluxo/entrega_spec.rb`):** confere cada item de "O que entregar" e, pelo histórico do git, que o SDD (`21fbaf0`) entrou antes do primeiro código (`ed7e6f9`).
+- **Checklist dos entregáveis (`spec/fluxo/entrega_spec.rb`):** confere cada item de "O que entregar" e, pelo histórico do git, que o SDD (`3bee9ab`) entrou antes do primeiro código (`5c087de`).
 
 ### 11/12/2026 — Evals a 100% e ambiente Docker
 - **Pedido do Matheo:** todos os evals passando, com 100% garantidos, e o projeto em Docker com Makefile para subir, parar e recriar o ambiente.
@@ -84,7 +84,7 @@
 ### 11/12/2026 — v1.1: administração completa (catálogo, políticas, painel, backoffice)
 - **Pedido do Matheo:** implementar tudo o que discutimos para a administração (catálogo de modelos, políticas por cliente/equipe/usuário, evals como porta, API de admin, painel do cliente, backoffice), com testes e segurança.
 - **Como trabalhamos:**
-  - Spec primeiro (SDD §14, commit `bbd8d7c`).
+  - Spec primeiro (SDD §14, commit `3be09cf`).
   - Depois um commit por passo, cada um com specs e prova inversa: catálogo → políticas → evals como porta → API de admin → operadores com MFA → API do backoffice e acesso assistido → telas → e2e e docs.
 - **Decisões minhas, registradas no SDD/ARQUITETURA:**
   - negar por padrão;
@@ -124,3 +124,8 @@
 - **Verificação:** cada correção com spec e prova inversa (quebrei de propósito e o spec falhou, 6 provas), suíte com 212 specs verde, `bin/ci` verde, e a porta do Docker testada pela rede local (recusada) e pela própria máquina (200).
 - **Ficou registrado como risco aceito, com o sinal de quando reforçar (ARQUITETURA §6):** limite de login na memória de cada processo e sem limite de requisições por usuário (o orçamento limita custo, não carga).
 
+
+### 14/12/2026 — capturas das telas e preparação para tornar o repositório público
+- **Capturas:** as imagens do README saíram de um script com Chrome headless que entra pelas telas com sessão real (chave + MFA pela API), depois de pedidos reais pelas CLIs. Nada foi montado à mão.
+- **Antes de publicar:** procurei segredos e dados pessoais em todo o histórico, não só nos arquivos atuais. Não havia segredo (a `master.key` nunca foi versionada), mas havia dados pessoais: o briefing pessoal do processo seletivo, o nome da recrutadora e a origem do arquivo do enunciado, e o e-mail pessoal nos commits.
+- **O que fiz, com aprovação do Matheo:** backup completo (`git bundle`), reescrita do histórico removendo esses dados e trocando o e-mail pelo endereço `noreply` do GitHub, recriação das tags `v1.0` e `v1.1` e atualização das referências a commits nesta documentação (os hashes mudaram).

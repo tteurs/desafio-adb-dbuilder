@@ -383,7 +383,7 @@ O e2e (`script/e2e.sh`) ganha o fluxo de administração ponta a ponta.
 | Data | Mudança | Motivo |
 |---|---|---|
 | 10/12/2026 | Versão inicial | — |
-| 11/12/2026 | **v1.1, §14 administração:** catálogo de modelos e concessões (negar por padrão), políticas por equipe/usuário, evals como porta de ativação, API de admin do tenant, backoffice com MFA (TOTP) e perfis, acesso assistido somente leitura, telas `/painel` e `/backoffice` | Pedido do Matheo após discutir as melhorias futuras. Spec escrita antes do código (commit `bbd8d7c`). |
+| 11/12/2026 | **v1.1, §14 administração:** catálogo de modelos e concessões (negar por padrão), políticas por equipe/usuário, evals como porta de ativação, API de admin do tenant, backoffice com MFA (TOTP) e perfis, acesso assistido somente leitura, telas `/painel` e `/backoffice` | Pedido do Matheo após discutir as melhorias futuras. Spec escrita antes do código (commit `3be09cf`). |
 | 14/12/2026 | Revisão de segurança: `prompt`, `response` e `reason` filtrados do log | O log do Rails gravava o texto do pedido **antes** do mascaramento: CPF e e-mail em claro. A regra "PII não sai" não cobria o log. |
 | 14/12/2026 | §14.7: acesso assistido não lê o conteúdo dos pedidos (`403 content_restricted`) | Menor privilégio: suporte resolve com metadados; ler o que o cliente escreveu não é necessário. |
 | 14/12/2026 | Política em modelo fora do plano → `404` (era `422`) | O `422` só existia para modelos que existem: dava para listar o catálogo e os pilotos de outros clientes testando ids. |
