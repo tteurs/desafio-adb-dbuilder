@@ -162,6 +162,64 @@ Desde a versão 1.1 (especificação no [SDD §14](docs/SDD.md)). Com o ambiente
 
 Código MFA de demo: `make otp` (ou `bin/rails platform:otp SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP`). Em uso real, o operador é criado com `bin/rails platform:operator NAME=... EMAIL=... ROLE=ops`, que gera chave e segredo aleatórios e os mostra **uma vez**. O segredo vai para um app autenticador.
 
+### Acessos de demonstração
+
+Todos vêm do seed (`make seed` volta ao estado inicial) e só existem para demo local.
+
+| Quem | Credencial | Onde usar | O que mostra |
+|---|---|---|---|
+| Ana, admin da Vértice | `vertice-ana-token` | Painel, API, CLIs | Equipes, usuários, plano e restrições, auditoria do tenant |
+| Bruno, member da Vértice (Jurídico) | `vertice-bruno-token` | API, `orbita-office` | Pedido comum; não entra no painel (`403`) |
+| Carla, member da Vértice (Plataforma) | `vertice-carla-token` | API, `orbita-dev` | Revisão de código roteada para o `orbita-pro` |
+| Diego, admin da Acme (Financeiro) | `acme-diego-token` | Painel, API, CLIs | Orçamento de US$ 0,02: aviso e bloqueio em 3 pedidos; isolamento (não vê a Vértice) |
+| Olivia, operadora `ops` | chave `opk-demo-olivia` + `make otp` | Backoffice | Tudo: evals, ativar, conceder, criar cliente, acesso assistido |
+| Sergio, operador `support` | chave `opk-demo-sergio` + `make otp` | Backoffice | Só leitura e acesso assistido; botões de escrita respondem `403` |
+
+- O código MFA muda a cada 30 s e **não pode ser reutilizado**: rode `make otp` na hora de entrar. Os dois operadores de demo usam o mesmo segredo, mas cada um consome o próprio código.
+- Depois de 5 logins errados (ou certos) em 1 minuto no mesmo IP, o backoffice responde `429`: espere 1 minuto.
+- O token `imp_…` gerado no acesso assistido (aba **Clientes**) abre o painel do cliente em modo só leitura, com faixa de aviso.
+- Saúde do servidor: `GET http://localhost:3100/up` (sem token).
+
+### Roteiro de demonstração do backoffice (~2 min)
+
+O seed já traz o candidato `orbita-pro-2` (nível pro, **em teste**, mais caro que o `orbita-pro`), pronto para mostrar o ciclo de um modelo novo:
+
+1. Entre no backoffice como Olivia. A aba **Visão geral** mostra custo do mês por cliente e por modelo e os alertas de orçamento.
+2. Aba **Modelos**: clique em **Ativar** no `orbita-pro-2` → recusado (`422`), porque ainda não há eval aprovado.
+3. Clique em **Rodar evals** → 100%, aprovado. Agora **Ativar** funciona.
+4. Aba **Clientes**: marque o `orbita-pro-2` no plano da Vértice. Abra um **acesso assistido** com motivo e copie o token `imp_…`.
+5. No painel, entre com `vertice-ana-token`: o modelo aparece no plano, e a auditoria mostra o acesso assistido feito pela "Plataforma (Olivia)".
+6. Aba **Auditoria** do backoffice: login, eval, ativação, concessão e acesso assistido, cada um com o operador.
+
+Para repetir a demo do zero: `make seed`.
+
+> **Modelos e provedores.** O backoffice gerencia o **catálogo de modelos** (nível, preço, região, situação) e o plano de cada cliente. O provedor por trás de cada modelo é o **adapter**, que fica no código (`app/services/llm_adapters/`). Hoje são dois, `orbita_lite` e `orbita_pro`, ambos simulados, por isso o campo "Adapter" é uma lista fechada. Ligar um provedor real é escrever um adapter novo atrás da mesma interface; o cadastro de provedores com cofre de chaves está em [Melhorias futuras](#melhorias-futuras).
+
+### Backoffice pela API
+
+As rotas `/platform/v1` usam o token da sessão (`ops_…`), obtido no login com a chave do operador e o código MFA:
+
+```bash
+OTP=$(make -s otp)
+OPS=$(curl -s -X POST http://localhost:3100/platform/v1/sessions \
+  -H "Authorization: Bearer opk-demo-olivia" -H "Content-Type: application/json" \
+  -d "{\"otp\":\"$OTP\"}" | ruby -E UTF-8 -rjson -e 'puts JSON.parse($stdin.read)["token"]')
+```
+
+```bash
+curl -s http://localhost:3100/platform/v1/llm_models -H "Authorization: Bearer $OPS"
+```
+
+Rodar os evals do candidato (o id vem da listagem):
+
+```bash
+ID=$(curl -s http://localhost:3100/platform/v1/llm_models -H "Authorization: Bearer $OPS" \
+  | ruby -E UTF-8 -rjson -e 'puts JSON.parse($stdin.read)["data"].find { |m| m["key"] == "orbita-pro-2" }["id"]')
+curl -s -X POST "http://localhost:3100/platform/v1/llm_models/$ID/eval_runs" -H "Authorization: Bearer $OPS"
+```
+
+A sessão dura 30 min; `DELETE /platform/v1/session` encerra antes.
+
 **Regras principais:**
 - **Plano e restrições:** a plataforma **concede** modelos ao tenant (o plano), e o admin do tenant só **restringe**, por equipe ou pessoa (`allow`/`deny`; a regra da pessoa vence a da equipe). Tenant sem concessão não usa modelo nenhum: `403 no_model_allowed`.
 - **Roteamento:** o roteador escolhe o nível pela complexidade e, dentro dele, o modelo **permitido** mais barato. Sem modelo permitido no nível, usa o outro e registra `policy_fallback`.
@@ -291,4 +349,5 @@ Entrega parcial aceita pelo enunciado; tudo abaixo é escolha de escopo, registr
 | **Backoffice da plataforma** (equipe da ADB): catálogo, tenants e planos, custo e uso de todos os clientes, alertas. Login separado com MFA, perfis de acesso (suporte só lê, operação altera), auditoria de toda ação, "entrar como o cliente" só explícito, com prazo e registrado. | Visão de todos os clientes num lugar só; é o ponto mais sensível, por isso o desenho de segurança vem junto. | Média | **Entregue (v1.1)**: `/backoffice`, MFA por TOTP |
 | **SSO para operadores e admins** (OIDC/SAML com o provedor do cliente e da ADB) | O MFA próprio resolve o MVA, mas empresa grande exige SSO e desligamento centralizado. | Média | Proposta |
 | **Alertas ativos** (e-mail/Slack) quando equipe entra em aviso ou bloqueio | Hoje o alerta só aparece no backoffice. | Média | Proposta |
+| **Cadastro de provedores no backoffice** (fornecedor, endpoint, chave em cofre com rotação) ligado aos adapters | Hoje o provedor de cada modelo é um adapter no código, e os dois são simulados. Com modelos reais, a operação precisa trocar chave e endpoint sem deploy. | Média | Proposta |
 | _(próximos itens a definir)_ | | | |
