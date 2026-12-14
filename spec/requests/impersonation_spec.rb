@@ -20,7 +20,7 @@ RSpec.describe "Acesso assistido", type: :request do
     json["token"]
   end
 
-  it "vê o tenant como admin: usuários, auditoria e pedidos de qualquer pessoa" do
+  it "vê o tenant como admin: usuários e auditoria, mas não o conteúdo dos pedidos" do
     member, member_token = member_pair
     post "/v1/requests", params: { prompt: "Qual o prazo?", task_type: "qa" }, headers: auth(member_token), as: :json
     req_id = json["id"]
@@ -28,10 +28,14 @@ RSpec.describe "Acesso assistido", type: :request do
 
     get "/v1/admin/users", headers: auth(token)
     expect(json["data"].map { _1["id"] }).to include(member.id)
-    get "/v1/requests/#{req_id}", headers: auth(token)
-    expect(response).to have_http_status(:ok)
     get "/v1/audit_logs", headers: auth(token)
     expect(json["data"].map { _1["actor_id"] }).to include(member.id)
+    expect(json["data"].map { _1["ai_request_id"] }).to include(req_id)
+
+    get "/v1/requests/#{req_id}", headers: auth(token)
+    expect(response).to have_http_status(:forbidden)
+    expect(json.dig("error", "code")).to eq("content_restricted")
+    expect(response.body).not_to include("Qual o prazo")
   end
 
   it "não altera nada: toda escrita é 403 read_only" do
@@ -53,8 +57,10 @@ RSpec.describe "Acesso assistido", type: :request do
     post "/v1/requests", params: { prompt: "Qual o prazo?", task_type: "qa" }, headers: auth(other_token), as: :json
     other_req = json["id"]
 
-    get "/v1/requests/#{other_req}", headers: auth(imp_token)
-    expect(response).to have_http_status(:not_found)
+    get "/v1/audit_logs", headers: auth(imp_token)
+    expect(json["data"].map { _1["ai_request_id"] }).not_to include(other_req)
+    get "/v1/admin/users", headers: auth(imp_token)
+    expect(json["data"].map { _1["id"] }).not_to include(other_team.users.first.id)
   end
 
   it "expira no prazo pedido" do
