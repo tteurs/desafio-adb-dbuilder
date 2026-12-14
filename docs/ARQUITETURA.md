@@ -98,6 +98,13 @@ flowchart TB
 | **MFA próprio (TOTP, RFC 6238) em vez de SSO** para operadores (v1.1) | Segundo fator já, sem dependência externa; código não reutilizável, sessão de 30 min, limite de tentativas | Desligamento não é centralizado e não há SCIM. SSO segue no §6. |
 | **Telas HTML + JS sem framework servidas pelo Gateway** (v1.1) | Zero build, CSP estrita, e a tela não tem regra: só consome a API (as mesmas regras valem para CLI e automação) | Não escala para telas grandes; aí vira app separado (Hotwire ou React). |
 | **Acesso assistido somente leitura e registrado no log do cliente** (v1.1) | Suporte consegue ajudar sem pedir token ao cliente, e o cliente vê quem entrou e por quê | Suporte não consegue corrigir dado pelo cliente; isso fica com o admin do cliente. |
+| **Recurso de outro tenant responde 404**, não 403 | Não confirma nem que o recurso existe; um único caminho de código (a busca já é escopada pelo tenant) | O suporte do cliente não distingue "não existe" de "não é seu" pela resposta; distingue pela auditoria |
+| **Token guardado só como SHA-256**, com prefixo por tipo (`orb_` usuário, `opk_` chave de operador, `ops_` sessão, `imp_` acesso assistido) | Vazamento do banco não entrega token usável; o prefixo diz o que é um token achado num log ou num commit | O token é mostrado uma vez só: perdeu, gera outro. SHA-256 sem sal basta porque o token é aleatório e longo (não é senha) |
+| **Evals com mínimo 100% e dentro do RSpec** | Regressão de qualidade quebra a suíte como um bug; não depende de alguém rodar a task | Com 14 casos, qualquer falha derruba o build. Com casos reais e modelo real, o mínimo vira uma faixa por categoria |
+| **Ativação de modelo exige eval aprovado para a configuração atual** (impressão digital de adapter, nível e preços; mudou, volta a `testing`) (v1.1) | Não existe atalho: nem PATCH de status, nem troca de preço depois de aprovado | Toda mudança de preço exige rodar os evals de novo (segundos hoje; com modelo real, custo e tempo) |
+| **Política que esvazia um nível cai no outro nível** (`;policy_fallback` no motivo), em vez de erro (v1.1) | O usuário continua trabalhando, e o motivo registrado explica por que o modelo não é o esperado | Um pedido complexo pode ir para o modelo barato. Erro (`403 no_model_allowed`) só quando nada é permitido |
+| **Login de operador: mesma mensagem para chave ou código errado + 5 tentativas/min por IP** (v1.1) | Não revela qual dos dois fatores acertou; força bruta no código de 6 dígitos fica inviável | Operador que erra o código precisa esperar 1 minuto depois de 5 tentativas |
+| **Segredo do MFA cifrado no banco, com chaves derivadas do `secret_key_base`** quando não há credenciais configuradas (v1.1) | Funciona no clone do repositório e no Docker sem passo extra, e o segredo não fica legível no banco | Trocar o `secret_key_base` invalida os segredos (operadores recadastram o MFA). Em produção, chaves próprias nas credenciais ou num cofre |
 
 ## 5. O que deixei simples de propósito (MVA)
 
@@ -137,3 +144,17 @@ O núcleo continua em Rails: governança, multi-tenancy e API são o ponto forte
 - **Node/TypeScript** para a UI do Office (web/add-in) e extensões de IDE do Dev, onde o ecossistema é esse.
 
 O critério: só entra outra stack quando uma biblioteca ou um ecossistema essencial não existe em Ruby, e sempre atrás de uma interface que o Rails já define.
+
+## 8. Onde cada decisão está registrada
+
+| Tipo de decisão | Onde |
+|---|---|
+| Principais, com o que ganhei e o que troquei | Este documento, §4 |
+| O que ficou simples de propósito (MVA) | Este documento, §5 |
+| Quando reforçar e qual sinal indica a hora | Este documento, §6 |
+| Combinadas antes do código (stack, RSpec, 402, moeda) | `docs/SDD.md` §13 |
+| Regra de negócio detalhada (PII, roteador, orçamento, auditoria, administração) | `docs/SDD.md` §8, §9 e §14 |
+| Toda mudança de regra depois de escrita, com data e motivo | `docs/SDD.md` §15 |
+| Ordem das fases e o que muda essa ordem | `docs/ROADMAP.md` |
+| O que a IA errou e como foi pego | `docs/USO-DE-IA.md` |
+| Cada passo, isolado e revisável | `git log` (um commit por passo) |
