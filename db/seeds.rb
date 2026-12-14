@@ -1,4 +1,7 @@
 # Dados de demonstração (SDD §12). Tokens legíveis SÓ para demo local.
+# Em produção, tokens previsíveis e o segredo MFA público deste arquivo seriam uma porta aberta: o seed recusa.
+abort "db/seeds.rb: dados de demonstração não rodam em produção." if Rails.env.production?
+
 DEMO = [
   { tenant: [ "Vértice", "vertice" ], teams: [
     { name: "Jurídico", budget: "10.00", users: [ [ "ana", "admin" ], [ "bruno", "member" ] ] },
