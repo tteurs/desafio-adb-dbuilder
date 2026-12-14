@@ -135,6 +135,8 @@ Tudo isso está atrás de uma interface pequena (`PiiMasker`, `Router`, `BudgetS
 | **Classificador de complexidade** (modelo pequeno ou regras aprendidas) no lugar da heurística | Nota dos evals estagnada por casos de fronteira, ou custo do modelo caro > ~60% do total sem ganho de qualidade medido. |
 | **Schema/banco dedicado para cliente específico** | Exigência contratual de separação física. É exceção por cliente, não a regra. |
 | **Observabilidade de verdade** (métricas e traces por tenant, alerta de custo) | Mais de 3 clientes: não dá mais para responder "quanto o cliente X gastou ontem e com qual latência" olhando o banco. |
+| **Cache compartilhado** (Solid Cache ou Redis) para o limite de login, e `config.hosts` em produção | Mais de um processo ou servidor: o limite de 5 tentativas/min hoje vive na memória de cada processo e multiplica com eles. |
+| **Limite de requisições por usuário** na API do Gateway | Primeiro abuso por volume (script em loop). Hoje o orçamento limita o **custo**, mas não a carga. |
 
 ## 7. Quando eu usaria Python ou Node em produção
 

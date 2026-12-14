@@ -357,6 +357,7 @@ Erros: `403 forbidden` (não admin), `404` (recurso de outro tenant), `422` (val
 
 ### 14.7 Acesso assistido ("entrar como o cliente")
 - Exige motivo e dura de 1 a 30 min (padrão 15). O token só serve para **leitura** (`GET`) na API do tenant, com visão de admin. Qualquer escrita → `403 read_only`.
+- Vê metadados (usuários, equipes, plano, auditoria, custo), **nunca o conteúdo dos pedidos**, nem mascarado: `GET /v1/requests/:id` → `403 content_restricted`.
 - O início do acesso fica registrado **nas duas auditorias**: a da plataforma e a **do próprio cliente**, que vê quem entrou, quando e por quê.
 
 ### 14.8 Telas
@@ -383,6 +384,11 @@ O e2e (`script/e2e.sh`) ganha o fluxo de administração ponta a ponta.
 |---|---|---|
 | 10/12/2026 | Versão inicial | — |
 | 11/12/2026 | **v1.1, §14 administração:** catálogo de modelos e concessões (negar por padrão), políticas por equipe/usuário, evals como porta de ativação, API de admin do tenant, backoffice com MFA (TOTP) e perfis, acesso assistido somente leitura, telas `/painel` e `/backoffice` | Pedido do Matheo após discutir as melhorias futuras. Spec escrita antes do código (commit `bbd8d7c`). |
+| 14/12/2026 | Revisão de segurança: `prompt`, `response` e `reason` filtrados do log | O log do Rails gravava o texto do pedido **antes** do mascaramento: CPF e e-mail em claro. A regra "PII não sai" não cobria o log. |
+| 14/12/2026 | §14.7: acesso assistido não lê o conteúdo dos pedidos (`403 content_restricted`) | Menor privilégio: suporte resolve com metadados; ler o que o cliente escreveu não é necessário. |
+| 14/12/2026 | Política em modelo fora do plano → `404` (era `422`) | O `422` só existia para modelos que existem: dava para listar o catálogo e os pilotos de outros clientes testando ids. |
+| 14/12/2026 | CLIs removem caracteres de controle da resposta e exigem `https://` fora da máquina local | Resposta do modelo pode repetir texto de fora com sequência ANSI; e o token ia em texto puro para um servidor remoto em `http://`. |
+| 14/12/2026 | Seed recusa produção; porta do Docker só em `127.0.0.1`; `Regexp.timeout = 1s` | Tokens e segredo MFA de demo são públicos; texto hostil de 20 mil caracteres não pode prender o processo. |
 | 11/12/2026 | §14.3: modelo `testing` concedido a um tenant é roteável (piloto); fábrica e seed concedem só `active` | Achado ao testar: conceder "tudo que é roteável" entregava o piloto a todo tenant novo. |
 | 10/12/2026 | Filtro de auditoria por ação chama `action_name`, não `action` | `params[:action]` é reservado pelo Rails (nome da action do controller). |
 | 10/12/2026 | Todos os valores em USD saem com 6 casas (inclusive orçamento) | Com orçamentos pequenos (Acme: US$ 0,05) 2 casas escondiam o consumo. |

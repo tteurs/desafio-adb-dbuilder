@@ -107,3 +107,20 @@
   - provas inversas de cada regra crítica (isolamento, papel, plano, políticas, porta de evals, MFA, reuso de código, expiração de sessão, support sem escrita, acesso assistido só leitura, CSP e `innerHTML`);
   - e2e contra o servidor no Docker;
   - fluxo completo nas telas pelo navegador: login MFA, evals + ativação, concessão, acesso assistido e painel só leitura.
+
+### 14/12/2026 — revisão de segurança e padrões Rails
+- **Pedido do Matheo:** revisar o projeto inteiro por falhas de segurança, referências cruzadas entre clientes e injeções, sem vazamento de dados nem uso indevido dos ambientes e LLMs de cada cliente; depois, conferir os padrões da comunidade Rails.
+- **Como revisei:**
+  - varredura de padrões perigosos (SQL montado com interpolação, `constantize`, `send`, `html_safe`, `permit!`) e `bundle-audit`: nada encontrado;
+  - leitura de cada controller atrás de busca fora do tenant;
+  - conferência dos logs reais do servidor, da configuração de produção, do Docker, do seed e das CLIs.
+- **O que a IA (eu) deixou passar durante o desenvolvimento, e a revisão pegou:**
+  - **O mais grave:** o log do Rails gravava o `prompt` antes do mascaramento. Confirmei no log do Docker: CPF e e-mail do cliente em claro. Todos os testes de PII olhavam banco e modelo, nenhum o log. Corrigido com o filtro de parâmetros e um spec que faz o pedido e confere o que vai para o log.
+  - O acesso assistido lia o conteúdo dos pedidos (mascarado). Eu tinha registrado isso como ressalva em vez de corrigir; agora é `403 content_restricted`.
+  - Política em modelo fora do plano dava `422` e inexistente dava `404`: dava para mapear o catálogo e os pilotos de outros clientes. Agora os dois são `404`, com a mesma resposta.
+  - CLIs escreviam a resposta crua no terminal (sequências ANSI vindas de um diff ou e-mail) e mandavam o token por `http://` para qualquer servidor.
+  - Docker em `0.0.0.0` com credenciais de demo públicas; seed sem trava de produção; regex sem limite de tempo.
+- **Padrões Rails:** já usava rubocop omakase, Brakeman, bundler-audit e Zeitwerk. O `bin/ci` (padrão do Rails 8.1) não rodava os testes; agora roda. Extraí `TokenDigest` (o mesmo SHA-256 estava em três models) e `ApiErrors` (formato de erro duplicado nos dois controllers base).
+- **Verificação:** cada correção com spec e prova inversa (quebrei de propósito e o spec falhou, 6 provas), suíte com 212 specs verde, `bin/ci` verde, e a porta do Docker testada pela rede local (recusada) e pela própria máquina (200).
+- **Ficou registrado como risco aceito, com o sinal de quando reforçar (ARQUITETURA §6):** limite de login na memória de cada processo e sem limite de requisições por usuário (o orçamento limita custo, não carga).
+

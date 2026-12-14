@@ -1,6 +1,6 @@
 # Órbita: Gateway, Office e Dev
 
-**Versão 1.1** (administração: catálogo, políticas, painel e backoffice; a 1.0 é a tag `v1.0`) · Rails 8.1 API-only · Ruby 4.0.10 · PostgreSQL 16 · 205 specs · e2e com 37 checagens · evals 14/14 = 100%
+**Versão 1.1** (administração: catálogo, políticas, painel e backoffice; a 1.0 é a tag `v1.0`) · Rails 8.1 API-only · Ruby 4.0.10 · PostgreSQL 16 · 212 specs · e2e com 37 checagens · evals 14/14 = 100%
 
 Desafio técnico de Tech Lead (ADB Builder). Uma fatia funcional do **Órbita Gateway**, a camada única de acesso a modelos de IA com governança, e dois protótipos sobre ela: **Office** (resumir com ações e prazos) e **Dev** (revisar o diff antes do PR).
 
@@ -94,10 +94,16 @@ Tokens legíveis **só para demo local**: no banco fica apenas o SHA-256 deles. 
 bundle exec rspec
 ```
 
-205 specs: unitários (models, serviços, TOTP com os vetores da RFC 6238, evals, clientes), de regra de negócio (isolamento entre tenants, roteamento, orçamento com aviso/bloqueio, concorrência, auditoria, PII, CLIs ponta a ponta, catálogo e plano, políticas, evals como porta, API de admin, login MFA, perfis do backoffice, acesso assistido), de segurança das telas e, em `spec/fluxo/`, o **teste de fluxo do desafio**. Ele percorre a Parte 1 e a Parte 2 do enunciado num cenário único com dois clientes e confere a lista de entregáveis, incluindo que a spec foi escrita antes do código. A suíte também roda os evals como gate: se **um único** caso de eval falhar, ela quebra (mínimo 100%).
+212 specs: unitários (models, serviços, TOTP com os vetores da RFC 6238, evals, clientes), de regra de negócio (isolamento entre tenants, roteamento, orçamento com aviso/bloqueio, concorrência, auditoria, PII, CLIs ponta a ponta, catálogo e plano, políticas, evals como porta, API de admin, login MFA, perfis do backoffice, acesso assistido), de segurança (telas, log sem PII, seed bloqueado em produção, CLIs contra sequências ANSI e HTTP sem TLS) e, em `spec/fluxo/`, o **teste de fluxo do desafio**. Ele percorre a Parte 1 e a Parte 2 do enunciado num cenário único com dois clientes e confere a lista de entregáveis, incluindo que a spec foi escrita antes do código. A suíte também roda os evals como gate: se **um único** caso de eval falhar, ela quebra (mínimo 100%).
 
 ```bash
 bin/rails evals:run
+```
+
+O CI padrão do Rails 8.1 roda tudo de uma vez: estilo (rubocop omakase), auditoria de gems, Brakeman, `zeitwerk:check` e a suíte com os evals.
+
+```bash
+bin/ci
 ```
 
 Roda os 14 casos de [evals/cases.yml](evals/cases.yml) pelo mesmo caminho de produção e imprime a nota: hoje 14/14 = 100%. A evolução, de 66,7% até 100%, está no SDD §10.2.
@@ -177,7 +183,8 @@ Todos vêm do seed (`make seed` volta ao estado inicial) e só existem para demo
 
 - O código MFA muda a cada 30 s e **não pode ser reutilizado**: rode `make otp` na hora de entrar. Os dois operadores de demo usam o mesmo segredo, mas cada um consome o próprio código.
 - Depois de 5 logins errados (ou certos) em 1 minuto no mesmo IP, o backoffice responde `429`: espere 1 minuto.
-- O token `imp_…` gerado no acesso assistido (aba **Clientes**) abre o painel do cliente em modo só leitura, com faixa de aviso.
+- O token `imp_…` gerado no acesso assistido (aba **Clientes**) abre o painel do cliente em modo só leitura, com faixa de aviso, sem o conteúdo dos pedidos.
+- O Docker publica a porta só em `127.0.0.1`: as credenciais acima são públicas, então o ambiente não fica acessível pela rede.
 - Saúde do servidor: `GET http://localhost:3100/up` (sem token).
 
 ### Roteiro de demonstração do backoffice (~2 min)
@@ -230,7 +237,7 @@ A sessão dura 30 min; `DELETE /platform/v1/session` encerra antes.
   - código não reutilizável;
   - 5 tentativas por minuto;
   - toda ação na auditoria da plataforma.
-- **Acesso assistido:** o operador vê o tenant como admin, **só leitura**, por 1 a 30 min e com motivo obrigatório. O cliente vê esse acesso na própria auditoria.
+- **Acesso assistido:** o operador vê o tenant como admin, **só leitura**, por 1 a 30 min e com motivo obrigatório. Vê metadados (usuários, plano, auditoria, custo), **nunca o conteúdo dos pedidos** (`403 content_restricted`). O cliente vê esse acesso na própria auditoria.
 - **Segurança das telas:**
   - HTML + JS sem framework, consumindo só a API;
   - CSP sem script inline;
