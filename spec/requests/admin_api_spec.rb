@@ -156,12 +156,17 @@ RSpec.describe "API de administração do tenant", type: :request do
       expect(pro_row["policies"].first).to include("scope" => "team", "effect" => "deny")
     end
 
-    it "o cliente não amplia além do plano: allow em modelo não concedido é 422" do
+    it "o cliente não amplia além do plano: modelo não concedido é 404, igual a inexistente (não revela o catálogo)" do
       outside = LlmModel.create!(key: "fora", display_name: "Fora", adapter: "orbita_pro", tier: "pro",
                                  price_in_per_1k: "0.001", price_out_per_1k: "0.001", status: "active")
       post "/v1/admin/model_policies", params: { llm_model_id: outside.id, team_id: team.id, effect: "allow" }, headers: h, as: :json
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(json.dig("error", "message")).to include("não está no plano")
+      expect(response).to have_http_status(:not_found)
+      outside_body = response.body
+
+      post "/v1/admin/model_policies", params: { llm_model_id: 0, team_id: team.id, effect: "allow" }, headers: h, as: :json
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).to eq(outside_body)
+      expect(ModelPolicy.where(llm_model: outside)).to be_empty
     end
 
     it "nega o pro para a equipe, o pedido vai para o lite, e a remoção da política devolve o pro" do

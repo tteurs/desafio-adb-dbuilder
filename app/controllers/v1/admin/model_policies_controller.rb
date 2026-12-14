@@ -5,9 +5,11 @@ module V1
         render json: { data: ModelPolicy.where(tenant: Current.tenant).includes(:llm_model).order(:id).map(&:as_api_json) }
       end
 
-      # Equipe e usuário buscados dentro do tenant (404 se forem de outro); o modelo precisa estar no plano (422).
+      # Equipe, usuário e modelo buscados dentro do tenant: de outro tenant ou fora do plano é 404, igual a
+      # inexistente, para não revelar o catálogo nem pilotos de outros clientes. ModelPolicy ainda valida o plano.
       def create
-        policy = ModelPolicy.new(tenant: Current.tenant, effect: params[:effect], llm_model: LlmModel.find(params.require(:llm_model_id)))
+        model = Current.tenant.llm_models.find(params.require(:llm_model_id))
+        policy = ModelPolicy.new(tenant: Current.tenant, effect: params[:effect], llm_model: model)
         policy.team = Current.tenant.teams.find(params[:team_id]) if params[:team_id].present?
         policy.user = Current.tenant.users.find(params[:user_id]) if params[:user_id].present?
         policy.save!
