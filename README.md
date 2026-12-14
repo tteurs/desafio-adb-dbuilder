@@ -20,6 +20,7 @@ O Gateway:
 - [Rodar o Gateway e as CLIs](#rodar-o-gateway-e-as-clis)
 - [API](#api)
 - [Administração: painel do cliente e backoffice](#administração-painel-do-cliente-e-backoffice)
+- [Telas e demonstração](#telas-e-demonstração)
 - [Como o Gateway decide](#como-o-gateway-decide)
 - [Configuração](#configuração)
 - [Estrutura](#estrutura)
@@ -257,6 +258,96 @@ A sessão dura 30 min; `DELETE /platform/v1/session` encerra antes.
 | `POST /platform/v1/tenants/:id/impersonations`, `DELETE /platform/v1/impersonations/:id` | operador | Acesso assistido |
 | `GET /platform/v1/audit_logs` | operador | Auditoria da plataforma |
 
+## Telas e demonstração
+
+Capturas do ambiente de demonstração (`make start` + seed), depois de alguns pedidos pelas CLIs. As telas só consomem a API: tudo o que aparece aqui também pode ser feito por `curl`.
+
+### Órbita Office e Órbita Dev (CLIs)
+
+Resumo de e-mail com dados pessoais: o modelo recebe `[EMAIL_1]` e `[CPF_1]`, nunca o dado real, e o rodapé mostra isso ao usuário.
+
+```text
+$ ORBITA_TOKEN=vertice-bruno-token bin/orbita-office resumir exemplos/email-cliente.txt
+Resumo: Oi, pessoal. O cliente Carlos Souza ([EMAIL_1], CPF [CPF_1]) aprovou o escopo da fase 2.
+
+Ações:
+- [ ] Precisamos enviar o cronograma atualizado até sexta.
+- [ ] A Paula deve confirmar a equipe alocada até quarta.
+
+-- modelo orbita-lite · custo US$ 0.000121 · 2 dado(s) pessoal(is) mascarado(s) antes do envio · orçamento 0.0% usado (US$ 0.000121 de 10.000000, ok)
+```
+
+Revisão de diff antes do PR: o roteador manda para o modelo caro, que acha os problemas.
+
+```text
+$ git diff main | ORBITA_TOKEN=vertice-carla-token bin/orbita-dev revisar
+## Revisão do diff
+Linhas: +5 / -1
+
+## Achados
+1. Saída de debug esquecida no código (`puts`/`console.log`/`debugger`).
+2. Credencial em texto no código; mover para variável de ambiente/cofre.
+3. SQL montado com interpolação: risco de SQL injection; usar parâmetros.
+
+## Veredito
+Ajustar os achados antes de abrir o PR.
+
+-- modelo orbita-pro · custo US$ 0.003470 · orçamento 0.0% usado (US$ 0.003470 de 50.000000, ok)
+```
+
+Orçamento da Acme (US$ 0,02): o 1º pedido passa, o 2º passa com aviso, o 3º é bloqueado antes de chamar o modelo.
+
+```text
+$ for i in 1 2 3; do ORBITA_TOKEN=acme-diego-token bin/orbita-dev revisar < exemplos/pr-busca.diff; done
+aviso: Saldo restante (US$ 0.013060) não cobre outro pedido como este.
+bloqueado: Este pedido pode custar até US$ 0.016070 e passaria do limite da equipe Financeiro (restam US$ 0.013060).
+orçamento: 34.7% usado (US$ 0.006940 de 0.020000)
+```
+
+### Backoffice da plataforma
+
+Login com chave do operador + código MFA (TOTP). Sessão de 30 min.
+
+![Login do backoffice](docs/img/backoffice-login.png)
+
+**Visão geral:** custo do mês por cliente e por modelo, e alertas de orçamento.
+
+![Visão geral do backoffice](docs/img/backoffice-visao-geral.png)
+
+**Modelos:** catálogo com nível, preço, região e situação. O `orbita-pro-2` está em teste: só pode ser ativado depois de passar nos evals.
+
+![Catálogo de modelos](docs/img/backoffice-modelos.png)
+
+**Clientes:** plano de cada cliente (modelos concedidos), acesso assistido com motivo e prazo, e criação de cliente.
+
+![Clientes e planos](docs/img/backoffice-clientes.png)
+
+**Auditoria da plataforma:** toda ação de operador, com quem, quando e o quê.
+
+![Auditoria da plataforma](docs/img/backoffice-auditoria.png)
+
+### Painel da empresa (admin do cliente)
+
+**Equipes:** orçamento do mês, gasto e situação de cada equipe.
+
+![Equipes e orçamento](docs/img/painel-equipes.png)
+
+**Usuários:** papel, equipe, desativação e troca de token (o token novo aparece uma vez só).
+
+![Usuários](docs/img/painel-usuarios.png)
+
+**Modelos e políticas:** o plano que a plataforma concedeu e as restrições por equipe ou pessoa. O cliente só restringe, nunca amplia.
+
+![Modelos e políticas](docs/img/painel-modelos.png)
+
+**Auditoria:** só metadados (quem, ação, modelo, custo, motivo do roteamento), sem o conteúdo dos pedidos. O acesso da plataforma aparece aqui, com o motivo.
+
+![Auditoria do cliente](docs/img/painel-auditoria.png)
+
+**Acesso assistido:** o operador vê o painel em modo só leitura, com a faixa de aviso e sem formulários de escrita.
+
+![Painel em acesso assistido](docs/img/painel-acesso-assistido.png)
+
 ## Como o Gateway decide
 
 Cada `POST /v1/requests` passa, nesta ordem, por:
@@ -315,7 +406,7 @@ exemplos/          e-mail e diff usados na demo
 spec/              testes (RSpec): models, services, requests, evals, clients, fluxo
 script/demo.sh     demo da apresentação (6 passos)
 script/e2e.sh      e2e contra o servidor rodando
-docs/              SDD, arquitetura, protótipos, roadmap, uso de IA, roteiro da apresentação
+docs/              SDD, arquitetura, protótipos, roadmap, uso de IA, roteiro da apresentação; img/ com as capturas das telas
 Dockerfile, docker-compose.yml, Makefile   ambiente de desenvolvimento
 ```
 
