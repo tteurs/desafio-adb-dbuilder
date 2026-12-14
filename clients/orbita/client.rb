@@ -27,10 +27,42 @@ module Orbita
       raise ConnectionError, "não consegui falar com o Gateway em #{url} (#{e.class}). Ele está rodando?"
     end
 
+    LOCAL_HOSTS = %w[localhost 127.0.0.1 ::1 [::1]].freeze
+    # Caracteres de controle (ESC, BEL, CR...) menos quebra de linha e tab. A resposta do modelo pode repetir
+    # texto que veio de fora (um diff, um e-mail); escrita crua no terminal, uma sequência ANSI reescreve a tela.
+    CONTROL_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F\u0080-\u009F]/
+
     def self.from_env(env = ENV, transport: NetHttpTransport)
       token = env["ORBITA_TOKEN"].to_s
       raise ConfigError, "defina ORBITA_TOKEN (ex.: export ORBITA_TOKEN=vertice-ana-token)" if token.empty?
-      new(base_url: env.fetch("ORBITA_URL", "http://localhost:3000"), token:, transport:)
+      base_url = env.fetch("ORBITA_URL", "http://localhost:3000")
+      check_transport_security!(base_url)
+      new(base_url:, token:, transport:)
+    end
+
+    # O token vai no header: fora da máquina local, só por HTTPS.
+    def self.check_transport_security!(base_url)
+      uri = URI(base_url)
+      return if uri.scheme == "https"
+      return if uri.scheme == "http" && local_host?(uri.host)
+
+      raise ConfigError, "ORBITA_URL precisa ser https:// fora da máquina local (o token iria em texto puro): #{base_url}"
+    rescue URI::InvalidURIError
+      raise ConfigError, "ORBITA_URL inválida: #{base_url}"
+    end
+
+    # .localhost e .test são reservados (RFC 2606/6761): nunca resolvem fora da máquina ou do ambiente de teste.
+    def self.local_host?(host)
+      LOCAL_HOSTS.include?(host) || host.to_s.end_with?(".localhost", ".test")
+    end
+
+    def self.sanitize(value)
+      case value
+      when String then value.gsub(CONTROL_CHARS, "")
+      when Array then value.map { |v| sanitize(v) }
+      when Hash then value.transform_values { |v| sanitize(v) }
+      else value
+      end
     end
 
     def initialize(base_url:, token:, transport: NetHttpTransport)
@@ -55,7 +87,7 @@ module Orbita
     end
 
     def parse(raw)
-      JSON.parse(raw)
+      self.class.sanitize(JSON.parse(raw))
     rescue JSON::ParserError
       { "error" => { "code" => "bad_response", "message" => "resposta inválida do Gateway" } }
     end
