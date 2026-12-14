@@ -4,12 +4,9 @@ module Platform
     # Não herda do ApplicationController: token de tenant aqui não significa nada.
     class BaseController < ActionController::API
       include ActionController::HttpAuthentication::Token::ControllerMethods
+      include ApiErrors
 
       before_action :authenticate_operator!
-
-      rescue_from ActiveRecord::RecordNotFound do
-        render_error(:not_found, "not_found", "Recurso não encontrado.")
-      end
       rescue_from ActiveRecord::RecordInvalid do |e|
         render_error(:unprocessable_content, "invalid_request", e.record.errors.full_messages.join("; "))
       end
@@ -31,10 +28,6 @@ module Platform
 
       def audit!(action, target: nil, operator: current_operator, **metadata)
         PlatformAuditLog.create!(operator:, action:, target_type: target&.class&.name, target_id: target&.id, metadata:)
-      end
-
-      def render_error(status, code, message, extra = {})
-        render status:, json: { error: { code:, message: }.merge(extra) }
       end
     end
   end

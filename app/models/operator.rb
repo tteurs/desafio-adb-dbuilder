@@ -1,5 +1,3 @@
-require "digest"
-
 # Pessoa da plataforma (SDD §14.6). Não pertence a tenant. Entra com chave + código MFA.
 class Operator < ApplicationRecord
   ROLES = %w[support ops].freeze
@@ -14,16 +12,15 @@ class Operator < ApplicationRecord
 
   scope :active, -> { where(disabled_at: nil) }
 
-  def self.digest(secret) = Digest::SHA256.hexdigest(secret.to_s)
 
   def self.find_by_api_key(key)
     return nil if key.blank?
-    active.find_by(api_key_digest: digest(key))
+    active.find_by(api_key_digest: TokenDigest.call(key))
   end
 
   # Cria o operador e devolve os segredos UMA vez: chave de API e segredo do MFA.
   def self.provision!(name:, email:, role:, api_key: "opk_#{SecureRandom.urlsafe_base64(32)}", otp_secret: Totp.generate_secret)
-    operator = create!(name:, email:, role:, api_key_digest: digest(api_key), otp_secret:)
+    operator = create!(name:, email:, role:, api_key_digest: TokenDigest.call(api_key), otp_secret:)
     [ operator, api_key, otp_secret ]
   end
 

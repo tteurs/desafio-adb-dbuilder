@@ -1,5 +1,3 @@
-require "digest"
-
 class User < ApplicationRecord
   ROLES = %w[member admin].freeze
 
@@ -12,12 +10,11 @@ class User < ApplicationRecord
   validates :email, uniqueness: { scope: :tenant_id, case_sensitive: false }
   validate :team_belongs_to_same_tenant
 
-  def self.digest_token(token) = Digest::SHA256.hexdigest(token.to_s)
 
   # Usuário desativado não autentica (SDD §14.2).
   def self.find_by_token(token)
     return nil if token.blank?
-    active.find_by(api_token_digest: digest_token(token))
+    active.find_by(api_token_digest: TokenDigest.call(token))
   end
 
   # Token novo, mostrado uma vez: no banco só o SHA-256.
@@ -26,7 +23,7 @@ class User < ApplicationRecord
   scope :active, -> { where(disabled_at: nil) }
 
   def api_token=(token)
-    self.api_token_digest = self.class.digest_token(token)
+    self.api_token_digest = TokenDigest.call(token)
   end
 
   def admin? = role == "admin"

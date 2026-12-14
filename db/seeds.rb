@@ -46,7 +46,7 @@ puts "\nOperadores do backoffice (demo; código MFA: bin/rails platform:otp SECR
 [ [ "Olivia", "olivia@orbita.dev", "ops" ], [ "Sergio", "sergio@orbita.dev", "support" ] ].each do |(name, email, role)|
   key = "opk-demo-#{name.downcase}"
   Operator.find_or_create_by!(email:) do |o|
-    o.assign_attributes(name:, role:, api_key_digest: Operator.digest(key), otp_secret: DEMO_OTP_SECRET)
+    o.assign_attributes(name:, role:, api_key_digest: TokenDigest.call(key), otp_secret: DEMO_OTP_SECRET)
   end
   puts "  #{name.ljust(7)} #{role.ljust(8)} #{key}"
 end

@@ -13,7 +13,7 @@ class Impersonation < ApplicationRecord
   def self.start!(operator:, tenant:, reason:, minutes: 15)
     token = "imp_#{SecureRandom.urlsafe_base64(32)}"
     minutes = minutes.to_i
-    imp = new(operator:, tenant:, reason: reason.to_s.strip, token_digest: Operator.digest(token),
+    imp = new(operator:, tenant:, reason: reason.to_s.strip, token_digest: TokenDigest.call(token),
               expires_at: (minutes.between?(1, MAX_MINUTES) ? minutes : MAX_MINUTES + 1).minutes.from_now)
     imp.save!
     [ imp, token ]
@@ -21,7 +21,7 @@ class Impersonation < ApplicationRecord
 
   def self.find_live(token)
     return nil if token.blank?
-    live.includes(:operator, :tenant).find_by(token_digest: Operator.digest(token))&.then { |i| i.operator.disabled_at ? nil : i }
+    live.includes(:operator, :tenant).find_by(token_digest: TokenDigest.call(token))&.then { |i| i.operator.disabled_at ? nil : i }
   end
 
   def revoke! = update!(revoked_at: Time.current)
